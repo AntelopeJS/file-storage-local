@@ -1,5 +1,50 @@
 # Changelog
 
+## v0.2.4
+
+[compare changes](https://github.com/AntelopeJS/file-storage-local/compare/v0.2.3...v0.2.4)
+
+### 📦 Build
+
+- Bump tooling-configs to 0.10.7 and enforce a 24-hour release age ([#103](https://github.com/AntelopeJS/file-storage-local/pull/103))
+- **deps:** Update the AntelopeJS module locks ([#108](https://github.com/AntelopeJS/file-storage-local/pull/108))
+- **ci:** Sync tooling-configs 0.10.12 ([#111](https://github.com/AntelopeJS/file-storage-local/pull/111))
+- **deps:** Update the AntelopeJS module locks ([#114](https://github.com/AntelopeJS/file-storage-local/pull/114))
+- **deps:** Move tooling-configs to 0.10.14 ([#115](https://github.com/AntelopeJS/file-storage-local/pull/115))
+- **deps:** Move tooling-configs to 0.10.15 ([#116](https://github.com/AntelopeJS/file-storage-local/pull/116))
+- **deps:** Update the AntelopeJS module locks ([#118](https://github.com/AntelopeJS/file-storage-local/pull/118))
+- **deps:** Update the AntelopeJS module locks ([#119](https://github.com/AntelopeJS/file-storage-local/pull/119))
+- **deps:** Update the AntelopeJS module locks ([#120](https://github.com/AntelopeJS/file-storage-local/pull/120))
+- **deps:** Update the AntelopeJS module locks ([#121](https://github.com/AntelopeJS/file-storage-local/pull/121))
+- **deps:** Update the AntelopeJS module locks ([#124](https://github.com/AntelopeJS/file-storage-local/pull/124))
+- **deps:** Update the AntelopeJS module locks ([#127](https://github.com/AntelopeJS/file-storage-local/pull/127))
+- **deps:** Update the AntelopeJS module locks ([#128](https://github.com/AntelopeJS/file-storage-local/pull/128))
+- **deps:** Update the AntelopeJS module locks ([#131](https://github.com/AntelopeJS/file-storage-local/pull/131))
+- **deps:** Update the AntelopeJS module locks ([#132](https://github.com/AntelopeJS/file-storage-local/pull/132))
+
+### 🏡 Chore
+
+- **deps:** Update dependency oxlint-tsgolint to v7.0.2008 ([#102](https://github.com/AntelopeJS/file-storage-local/pull/102))
+- **deps:** Update dependency @antelopejs/api to v1.7.9 ([#101](https://github.com/AntelopeJS/file-storage-local/pull/101))
+- **deps:** Update dependency rimraf to v6.1.4 ([#104](https://github.com/AntelopeJS/file-storage-local/pull/104))
+- **deps:** Update antelopejs tooling configs ([#105](https://github.com/AntelopeJS/file-storage-local/pull/105))
+- **deps:** Update dependency @types/node to v22.20.5 ([#107](https://github.com/AntelopeJS/file-storage-local/pull/107))
+- **deps:** Update dependency @antelopejs/core to ~1.24.0 ([#106](https://github.com/AntelopeJS/file-storage-local/pull/106))
+- **deps:** Update antelopejs packages ([#109](https://github.com/AntelopeJS/file-storage-local/pull/109))
+- **deps:** Update non-major dependencies ([#113](https://github.com/AntelopeJS/file-storage-local/pull/113))
+- **deps:** Update dependency @antelopejs/core to v1.24.12 ([#117](https://github.com/AntelopeJS/file-storage-local/pull/117))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.16 ([#112](https://github.com/AntelopeJS/file-storage-local/pull/112))
+- **deps:** Update antelopejs packages ([#122](https://github.com/AntelopeJS/file-storage-local/pull/122))
+- **deps:** Update antelopejs tooling configs ([#123](https://github.com/AntelopeJS/file-storage-local/pull/123))
+- **deps:** Update antelopejs packages ([#125](https://github.com/AntelopeJS/file-storage-local/pull/125))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.22 ([#126](https://github.com/AntelopeJS/file-storage-local/pull/126))
+- **deps:** Update dependency @types/node to ^22.20.7 ([#129](https://github.com/AntelopeJS/file-storage-local/pull/129))
+- **deps:** Update non-major dependencies ([#130](https://github.com/AntelopeJS/file-storage-local/pull/130))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.2.3
 
 [compare changes](https://github.com/AntelopeJS/file-storage-local/compare/v0.2.2...v0.2.3)
