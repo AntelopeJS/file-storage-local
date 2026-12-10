@@ -53,7 +53,7 @@
   },
   "devDependencies": {
     "@antelopejs/core": "~1.25.0",
-    "@antelopejs/tooling-configs": "~0.10.20",
+    "@antelopejs/tooling-configs": "~0.11.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^22.20.7",
     "eslint-plugin-perfectionist": "^5.11.0",
