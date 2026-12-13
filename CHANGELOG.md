@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.3.0
+
+[compare changes](https://github.com/AntelopeJS/file-storage-local/compare/v0.2.4...v0.3.0)
+
+### 🩹 Fixes
+
+- **deps:** Depend on the stable @antelopejs/api
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#135](https://github.com/AntelopeJS/file-storage-local/pull/135))
+- **deps:** Update the AntelopeJS module locks ([#136](https://github.com/AntelopeJS/file-storage-local/pull/136))
+- **deps:** Update the AntelopeJS module locks ([#138](https://github.com/AntelopeJS/file-storage-local/pull/138))
+- **deps:** Update the AntelopeJS module locks ([#139](https://github.com/AntelopeJS/file-storage-local/pull/139))
+- **deps:** Update the AntelopeJS module locks ([#140](https://github.com/AntelopeJS/file-storage-local/pull/140))
+- **deps:** Update the AntelopeJS module locks ([#143](https://github.com/AntelopeJS/file-storage-local/pull/143))
+- **deps:** Update the AntelopeJS module locks ([#144](https://github.com/AntelopeJS/file-storage-local/pull/144))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.10.23 ([#134](https://github.com/AntelopeJS/file-storage-local/pull/134))
+- **deps:** Update antelopejs packages ([#133](https://github.com/AntelopeJS/file-storage-local/pull/133))
+- **deps:** Update dependency @antelopejs/tooling-configs to ~0.11.0 ([#137](https://github.com/AntelopeJS/file-storage-local/pull/137))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.7 ([#141](https://github.com/AntelopeJS/file-storage-local/pull/141))
+- **deps:** Update dependency @antelopejs/core to ~1.26.0 ([#142](https://github.com/AntelopeJS/file-storage-local/pull/142))
+- **deps:** Dms, dms-frontend and api ready to release together on… ([#146](https://github.com/AntelopeJS/file-storage-local/pull/146))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.2.4
 
 [compare changes](https://github.com/AntelopeJS/file-storage-local/compare/v0.2.3...v0.2.4)
