@@ -128,7 +128,7 @@ The client sends the file with `PUT upload.uploadUrl` and the returned `upload.h
 | Package                              | Supported | Tested with |
 | ------------------------------------ | --------- | ----------- |
 | `@antelopejs/interface-api`          | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-core`         | `~0.5.1`  | `0.5.4`     |
+| `@antelopejs/interface-core`         | `~0.5.1`  | `0.5.5`     |
 | `@antelopejs/interface-file-storage` | `~0.1.6`  | `0.1.10`    |
 
 <!-- antelopejs-docs-compat:end -->
