@@ -109,6 +109,8 @@ const read = await CreateReadUrl(upload.resourceKey);
 
 The client sends the file with `PUT upload.uploadUrl` and the returned `upload.headers`, then fetches it from `read.url`.
 
+A private file is sent with an `ETag` and `Cache-Control: private, no-cache`. A browser that requests the same `read.url` again gets a `304` without the content while the file is unchanged and the URL has not expired. Each `CreateReadUrl` call returns a new URL, so keep one and reuse it until it is close to its `expiresAt` to benefit from the browser cache.
+
 ## Platform notes
 
 - Resource keys and upload paths use `/` as the separator and stay inside their storage. The module rejects `.` and `..` segments.

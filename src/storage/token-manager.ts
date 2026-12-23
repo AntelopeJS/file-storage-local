@@ -23,6 +23,10 @@ import {
   replaceFile,
 } from "./publication";
 import { isStorableKey, resolveKeyPath } from "./resource-key";
+import {
+  createTokenIdentifier,
+  identifierProvesUnexpired,
+} from "./token-identifier";
 import { exactSizeChunks, type UploadBody } from "./upload-body";
 
 export const FilenameMetadataKey = "filename";
@@ -118,8 +122,8 @@ export class TokenManager {
     ]);
   }
 
-  generateToken(): string {
-    return randomUUID();
+  generateToken(expiresAt = Infinity): string {
+    return createTokenIdentifier(expiresAt);
   }
 
   generateResourceKey(filename: string): string {
@@ -138,7 +142,7 @@ export class TokenManager {
     const { resourceKey, mimetype, size, expiresAt } = request;
     this.assertStorable(resourceKey, request.path);
     const data: UploadToken = {
-      token: this.generateToken(),
+      token: this.generateToken(expiresAt),
       resourceKey,
       mimetype,
       size,
@@ -226,7 +230,7 @@ export class TokenManager {
     expiresAt: number,
   ): Promise<ReadToken> {
     const data: ReadToken = {
-      token: this.generateToken(),
+      token: this.generateToken(expiresAt),
       resourceKey,
       expiresAt,
     };
@@ -438,7 +442,10 @@ export class TokenManager {
     let removedTokens = 0;
     const tokenFiles = await this.readDirectory(path);
     for (const file of tokenFiles) {
-      if (!file.endsWith(JsonFileSuffix)) {
+      if (
+        !file.endsWith(JsonFileSuffix) ||
+        identifierProvesUnexpired(file.slice(0, -JsonFileSuffix.length), now)
+      ) {
         continue;
       }
       const tokenPath = join(path, file);
