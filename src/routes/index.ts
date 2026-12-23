@@ -17,7 +17,7 @@ import {
 import { getStorageConfig, getTokenManager } from "../module-config";
 import {
   buildContentDisposition,
-  hasEntityTag,
+  matchesIfNoneMatch,
   NoSniffHeaderValue,
   readEntityTag,
   resolveContentType,
@@ -210,7 +210,7 @@ export class FileStorageController extends Controller("file-storage") {
         metadata.path,
       );
       const entityTag = await readEntityTag(filePath);
-      const unchanged = hasEntityTag(context.rawRequest, entityTag);
+      const unchanged = matchesIfNoneMatch(context.rawRequest, entityTag);
       context.response.getWriteStream(
         resolveContentType(metadata.mimetype),
         unchanged ? 304 : 200,

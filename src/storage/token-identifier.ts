@@ -22,11 +22,7 @@ export function createTokenIdentifier(expiresAt: number): string {
   return `${expiry}${random.slice(ExpiryDigits, VersionIndex)}${ExpiringVersion}${random.slice(VersionIndex + 1)}`;
 }
 
-/**
- * Whether an identifier alone proves its token unexpired at `now`. `false` says
- * nothing: the identifier holds no expiry, or its second has started.
- */
-export function isUnexpiredIdentifier(
+export function identifierProvesUnexpired(
   identifier: string,
   now: number,
 ): boolean {

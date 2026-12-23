@@ -25,7 +25,7 @@ import {
 import { isStorableKey, resolveKeyPath } from "./resource-key";
 import {
   createTokenIdentifier,
-  isUnexpiredIdentifier,
+  identifierProvesUnexpired,
 } from "./token-identifier";
 import { exactSizeChunks, type UploadBody } from "./upload-body";
 
@@ -444,7 +444,7 @@ export class TokenManager {
     for (const file of tokenFiles) {
       if (
         !file.endsWith(JsonFileSuffix) ||
-        isUnexpiredIdentifier(file.slice(0, -JsonFileSuffix.length), now)
+        identifierProvesUnexpired(file.slice(0, -JsonFileSuffix.length), now)
       ) {
         continue;
       }

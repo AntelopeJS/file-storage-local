@@ -24,14 +24,12 @@ const AnyEntityTag = "*";
 
 export const NoSniffHeaderValue = "nosniff";
 
-/** The strong validator of a stored file: writing or replacing the file changes its `ctime`. */
 export async function readEntityTag(filePath: string): Promise<string> {
   const { size, ctimeNs } = await fs.stat(filePath, { bigint: true });
   return `"${size.toString(HexRadix)}-${ctimeNs.toString(HexRadix)}"`;
 }
 
-/** Whether the `If-None-Match` of a request says the client already holds the content of `entityTag`. */
-export function hasEntityTag(
+export function matchesIfNoneMatch(
   request: Pick<IncomingMessage, "headers">,
   entityTag: string,
 ): boolean {
