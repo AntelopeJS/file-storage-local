@@ -1,3 +1,6 @@
+import { promises as fs } from "node:fs";
+import type { IncomingMessage } from "node:http";
+
 import {
   FilenameMetadataKey,
   type StoredFileMetadata,
@@ -16,8 +19,28 @@ const NonAttrCharacters = /['()*]/g;
 const AsciiReplacement = "_";
 const UnicodeReplacement = String.fromCodePoint(0xfffd);
 const HexRadix = 16;
+const WeakValidatorPrefix = /^W\//;
+const AnyEntityTag = "*";
 
 export const NoSniffHeaderValue = "nosniff";
+
+/** The strong validator of a stored file: writing or replacing the file changes its `ctime`. */
+export async function readEntityTag(filePath: string): Promise<string> {
+  const { size, ctimeNs } = await fs.stat(filePath, { bigint: true });
+  return `"${size.toString(HexRadix)}-${ctimeNs.toString(HexRadix)}"`;
+}
+
+/** Whether the `If-None-Match` of a request says the client already holds the content of `entityTag`. */
+export function hasEntityTag(
+  request: Pick<IncomingMessage, "headers">,
+  entityTag: string,
+): boolean {
+  const ifNoneMatch = request.headers["if-none-match"] ?? "";
+  return ifNoneMatch
+    .split(",")
+    .map((candidate) => candidate.trim().replace(WeakValidatorPrefix, ""))
+    .some((candidate) => candidate === entityTag || candidate === AnyEntityTag);
+}
 
 export function resolveContentType(mimetype: string | undefined): string {
   return mimetype?.trim() || FallbackContentType;

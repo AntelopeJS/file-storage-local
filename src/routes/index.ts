@@ -17,7 +17,9 @@ import {
 import { getStorageConfig, getTokenManager } from "../module-config";
 import {
   buildContentDisposition,
+  hasEntityTag,
   NoSniffHeaderValue,
+  readEntityTag,
   resolveContentType,
   resolveDownloadFilename,
 } from "./download-headers";
@@ -121,6 +123,9 @@ export class FileStorageController extends Controller("file-storage") {
    * - For public files: serves directly
    * - For private files: requires valid read token via ?token= query param
    *
+   * Once access is granted, a request whose `If-None-Match` holds the file's
+   * `ETag` gets a 304 without the content.
+   *
    * A HEAD request gets the headers only. The file is streamed rather than
    * buffered, so peak memory stays bounded whatever the file size or the number
    * of concurrent downloads. Once streaming starts the 200 status is committed,
@@ -204,11 +209,12 @@ export class FileStorageController extends Controller("file-storage") {
         decodedResourceKey,
         metadata.path,
       );
+      const entityTag = await readEntityTag(filePath);
+      const unchanged = hasEntityTag(context.rawRequest, entityTag);
       context.response.getWriteStream(
         resolveContentType(metadata.mimetype),
-        200,
+        unchanged ? 304 : 200,
       );
-      context.response.addHeader("Content-Length", metadata.size.toString());
       context.response.addHeader("X-Content-Type-Options", NoSniffHeaderValue);
       context.response.addHeader(
         "Content-Disposition",
@@ -222,8 +228,11 @@ export class FileStorageController extends Controller("file-storage") {
           ? "public, max-age=31536000"
           : "private, no-cache",
       );
+      context.response.addHeader("ETag", entityTag);
+      if (!unchanged)
+        context.response.addHeader("Content-Length", metadata.size.toString());
 
-      if (context.rawRequest.method?.toLowerCase() === "head") {
+      if (unchanged || context.rawRequest.method?.toLowerCase() === "head") {
         stream.end();
         return;
       }
