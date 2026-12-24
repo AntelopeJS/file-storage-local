@@ -1,5 +1,42 @@
 # Changelog
 
+## v0.3.1
+
+[compare changes](https://github.com/AntelopeJS/file-storage-local/compare/v0.3.0...v0.3.1)
+
+### 🔥 Performance
+
+- **storage:** Revalidate private downloads and skip unexpired tokens ([#161](https://github.com/AntelopeJS/file-storage-local/pull/161))
+
+### 🩹 Fixes
+
+- **storage:** Reject a delete the disk refuses ([#162](https://github.com/AntelopeJS/file-storage-local/pull/162))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#147](https://github.com/AntelopeJS/file-storage-local/pull/147))
+- **deps:** Update the AntelopeJS module locks ([#148](https://github.com/AntelopeJS/file-storage-local/pull/148))
+- **deps:** Update the AntelopeJS module locks ([#149](https://github.com/AntelopeJS/file-storage-local/pull/149))
+- **deps:** Update the AntelopeJS module locks ([#150](https://github.com/AntelopeJS/file-storage-local/pull/150))
+- **deps:** Update the AntelopeJS module locks ([#151](https://github.com/AntelopeJS/file-storage-local/pull/151))
+- **deps:** Update the AntelopeJS module locks ([#152](https://github.com/AntelopeJS/file-storage-local/pull/152))
+- **deps:** Update the AntelopeJS module locks ([#153](https://github.com/AntelopeJS/file-storage-local/pull/153))
+- **deps:** Update the AntelopeJS module locks ([#156](https://github.com/AntelopeJS/file-storage-local/pull/156))
+- **deps:** Update the AntelopeJS module locks ([#158](https://github.com/AntelopeJS/file-storage-local/pull/158))
+- **deps:** Update the AntelopeJS module locks ([#160](https://github.com/AntelopeJS/file-storage-local/pull/160))
+- **deps:** Update the AntelopeJS module locks ([#163](https://github.com/AntelopeJS/file-storage-local/pull/163))
+
+### 🏡 Chore
+
+- **deps:** Update dependency @types/node to ^22.20.8 ([#154](https://github.com/AntelopeJS/file-storage-local/pull/154))
+- **deps:** Update pnpm to v10.34.10 ([#155](https://github.com/AntelopeJS/file-storage-local/pull/155))
+- **deps:** Update dependency @antelopejs/tooling-configs to v0.11.12 ([#157](https://github.com/AntelopeJS/file-storage-local/pull/157))
+- **deps:** Update dependency @antelopejs/core to v1.26.2 ([#159](https://github.com/AntelopeJS/file-storage-local/pull/159))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.3.0
 
 [compare changes](https://github.com/AntelopeJS/file-storage-local/compare/v0.2.4...v0.3.0)
