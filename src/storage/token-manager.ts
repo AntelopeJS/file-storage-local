@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type Dirent, promises as fs } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
+import { Logging } from "@antelopejs/interface-core/logging";
 import {
   FileConflictError,
   FileNotFoundError,
@@ -172,7 +173,7 @@ export class TokenManager {
 
   async deleteUploadToken(token: string): Promise<void> {
     if (!TokenIdentifierPattern.test(token)) return;
-    await this.unlinkIfExists(this.getUploadTokenPath(token));
+    await removeFile(this.getUploadTokenPath(token));
   }
 
   async saveUpload(token: string, body: UploadBody): Promise<void> {
@@ -244,7 +245,7 @@ export class TokenManager {
 
   async deleteReadToken(token: string): Promise<void> {
     if (!TokenIdentifierPattern.test(token)) return;
-    await this.unlinkIfExists(this.getReadTokenPath(token));
+    await removeFile(this.getReadTokenPath(token));
   }
 
   async saveFileMetadata(metadata: StoredFileMetadata): Promise<void> {
@@ -266,7 +267,7 @@ export class TokenManager {
   }
 
   async deleteFileMetadata(resourceKey: string): Promise<void> {
-    await this.unlinkIfExists(this.getMetadataPath(resourceKey));
+    await removeFile(this.getMetadataPath(resourceKey));
   }
 
   getFilePath(resourceKey: string, path?: string): string {
@@ -293,7 +294,7 @@ export class TokenManager {
   }
 
   async deleteFile(resourceKey: string, path?: string): Promise<void> {
-    await this.unlinkIfExists(this.getFilePath(resourceKey, path));
+    await removeFile(this.getFilePath(resourceKey, path));
   }
 
   async ensureFileDirectory(resourceKey: string, path?: string): Promise<void> {
@@ -371,6 +372,7 @@ export class TokenManager {
     cutoff: number,
   ): Promise<number> {
     const entries = await this.readDirEntries(directory);
+    const expired: string[] = [];
     let removed = 0;
     for (const entry of entries) {
       const entryPath = join(directory, entry.name);
@@ -378,12 +380,12 @@ export class TokenManager {
         removed += await this.removeExpiredStagedEntries(entryPath, cutoff);
         continue;
       }
-      if (await this.isOlderThan(entryPath, cutoff)) {
-        await this.unlinkIfExists(entryPath);
-        await this.deleteFileMetadata(this.resourceKeyFromFilePath(entryPath));
-        removed++;
-      }
+      if (await this.isOlderThan(entryPath, cutoff)) expired.push(entryPath);
     }
+    removed += await removeExpired(expired, async (path) => {
+      await removeFile(path);
+      await this.deleteFileMetadata(this.resourceKeyFromFilePath(path));
+    });
     return removed;
   }
 
@@ -439,7 +441,7 @@ export class TokenManager {
     path: string,
     now: number,
   ): Promise<number> {
-    let removedTokens = 0;
+    const expired: string[] = [];
     const tokenFiles = await this.readDirectory(path);
     for (const file of tokenFiles) {
       if (
@@ -455,10 +457,9 @@ export class TokenManager {
       if (!tokenData || tokenData.expiresAt >= now) {
         continue;
       }
-      await this.unlinkIfExists(tokenPath);
-      removedTokens++;
+      expired.push(tokenPath);
     }
-    return removedTokens;
+    return removeExpired(expired, removeFile);
   }
 
   private async readDirectory(path: string): Promise<string[]> {
@@ -485,14 +486,26 @@ export class TokenManager {
   ): Promise<void> {
     await fs.writeFile(path, JSON.stringify(data, null, 2));
   }
+}
 
-  private async unlinkIfExists(path: string): Promise<void> {
+async function removeExpired(
+  paths: string[],
+  remove: (path: string) => Promise<void>,
+): Promise<number> {
+  const refusals: unknown[] = [];
+  for (const path of paths) {
     try {
-      await fs.unlink(path);
-    } catch {
-      return;
+      await remove(path);
+    } catch (error: unknown) {
+      refusals.push(error);
     }
   }
+  if (refusals.length > 0)
+    Logging.Error(
+      `[file-storage-local] ${refusals.length} expired file(s) could not be deleted, the first because:`,
+      refusals[0],
+    );
+  return paths.length - refusals.length;
 }
 
 function isString(value: unknown): value is string {

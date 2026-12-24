@@ -69,7 +69,11 @@ export class FileStorageController extends Controller("file-storage") {
     }
 
     if (uploadToken.expiresAt < Date.now()) {
-      await tokenManager.deleteUploadToken(token);
+      await tokenManager
+        .deleteUploadToken(token)
+        .catch((error: unknown) =>
+          Logging.Error("Expired upload token not deleted:", error),
+        );
       return new HTTPResult(403, { error: "Token expired" });
     }
 
