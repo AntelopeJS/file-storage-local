@@ -17,11 +17,13 @@ import {
 import { getStorageConfig, getTokenManager } from "../module-config";
 import {
   buildContentDisposition,
+  isInlineContentType,
   matchesIfNoneMatch,
   NoSniffHeaderValue,
   readEntityTag,
   resolveContentType,
   resolveDownloadFilename,
+  SandboxPolicy,
 } from "./download-headers";
 
 /** Matches an error by its `name`, which survives a second copy of the interface package. */
@@ -130,6 +132,10 @@ export class FileStorageController extends Controller("file-storage") {
    * Once access is granted, a request whose `If-None-Match` holds the file's
    * `ETag` gets a 304 without the content.
    *
+   * Images, audio, video, PDF and plain text are served inline. Every other
+   * type, SVG included, is an attachment with a sandbox policy, so a file never
+   * runs as a page of this origin.
+   *
    * A HEAD request gets the headers only. The file is streamed rather than
    * buffered, so peak memory stays bounded whatever the file size or the number
    * of concurrent downloads. Once streaming starts the 200 status is committed,
@@ -215,17 +221,19 @@ export class FileStorageController extends Controller("file-storage") {
       );
       const entityTag = await readEntityTag(filePath);
       const unchanged = matchesIfNoneMatch(context.rawRequest, entityTag);
-      context.response.getWriteStream(
-        resolveContentType(metadata.mimetype),
-        unchanged ? 304 : 200,
-      );
+      const contentType = resolveContentType(metadata.mimetype);
+      const inline = isInlineContentType(contentType);
+      context.response.getWriteStream(contentType, unchanged ? 304 : 200);
       context.response.addHeader("X-Content-Type-Options", NoSniffHeaderValue);
       context.response.addHeader(
         "Content-Disposition",
         buildContentDisposition(
           resolveDownloadFilename(metadata, decodedResourceKey),
+          inline,
         ),
       );
+      if (!inline)
+        context.response.addHeader("Content-Security-Policy", SandboxPolicy);
       context.response.addHeader(
         "Cache-Control",
         visibility === "public"

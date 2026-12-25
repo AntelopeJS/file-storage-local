@@ -7,6 +7,14 @@ import {
 } from "../storage/token-manager";
 
 const FallbackContentType = "application/octet-stream";
+/**
+ * The types a browser shows without running them as a document of this origin.
+ * A subtype with a `+` does not match, which leaves out SVG and the other XML
+ * types. The whole value is matched, because a browser can read another type
+ * after a comma.
+ */
+const InlineContentType =
+  /^(?:(?:image|audio|video)\/[\w.-]+|application\/pdf|text\/(?:plain|csv|markdown))(?:; *charset=[\w-]+)?$/i;
 const ResourceKeySeparator = "/";
 const QuotedStringSpecials = new Set(['"', "\\"]);
 const FirstPrintableCode = 0x20;
@@ -23,6 +31,7 @@ const WeakValidatorPrefix = /^W\//;
 const AnyEntityTag = "*";
 
 export const NoSniffHeaderValue = "nosniff";
+export const SandboxPolicy = "sandbox";
 
 export async function readEntityTag(filePath: string): Promise<string> {
   const { size, ctimeNs } = await fs.stat(filePath, { bigint: true });
@@ -42,6 +51,10 @@ export function matchesIfNoneMatch(
 
 export function resolveContentType(mimetype: string | undefined): string {
   return mimetype?.trim() || FallbackContentType;
+}
+
+export function isInlineContentType(contentType: string): boolean {
+  return InlineContentType.test(contentType);
 }
 
 export function resolveDownloadFilename(
@@ -81,6 +94,9 @@ function toExtendedFilename(filename: string): string {
   ).replace(NonAttrCharacters, percentEncode);
 }
 
-export function buildContentDisposition(filename: string): string {
-  return `inline; filename="${toAsciiFilename(filename)}"; filename*=UTF-8''${toExtendedFilename(filename)}`;
+export function buildContentDisposition(
+  filename: string,
+  inline: boolean,
+): string {
+  return `${inline ? "inline" : "attachment"}; filename="${toAsciiFilename(filename)}"; filename*=UTF-8''${toExtendedFilename(filename)}`;
 }
