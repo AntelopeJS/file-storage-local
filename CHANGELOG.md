@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.3.2
+
+[compare changes](https://github.com/AntelopeJS/file-storage-local/compare/v0.3.1...v0.3.2)
+
+### 🩹 Fixes
+
+- **routes:** Choose inline or attachment from the stored content type ([#167](https://github.com/AntelopeJS/file-storage-local/pull/167))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#165](https://github.com/AntelopeJS/file-storage-local/pull/165))
+- **deps:** Update the AntelopeJS module locks ([#166](https://github.com/AntelopeJS/file-storage-local/pull/166))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#164](https://github.com/AntelopeJS/file-storage-local/pull/164))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.3.1
 
 [compare changes](https://github.com/AntelopeJS/file-storage-local/compare/v0.3.0...v0.3.1)
