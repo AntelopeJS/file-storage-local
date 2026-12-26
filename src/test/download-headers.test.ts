@@ -18,6 +18,29 @@ import type { StoredFileMetadata } from "../storage/token-manager";
 const PngBytes = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const PngMimetype = "image/png";
 const FallbackContentType = "application/octet-stream";
+const InlineMimetypes = [
+  "image/png",
+  "IMAGE/JPEG",
+  "image/vnd.microsoft.icon",
+  "audio/mpeg",
+  "video/mp4",
+  "application/pdf",
+  "text/plain",
+  "text/csv; charset=utf-8",
+  "text/markdown",
+];
+const AttachmentMimetypes = [
+  "text/html",
+  "TEXT/HTML; charset=utf-8",
+  "application/xhtml+xml",
+  "application/xml",
+  "text/xml",
+  "image/svg+xml",
+  "video/custom+xml",
+  "image/png, text/html",
+  "image/png; charset=,text/html",
+  "application/octet-stream",
+];
 const ReadSeconds = 60;
 const UnnamedResourceKey = `${STAGING_PREFIX}avatars/unnamed.bin`;
 const UntypedResourceKey = "seed/untyped.bin";
@@ -60,6 +83,48 @@ describe("download headers", () => {
     );
   });
 
+  for (const mimetype of InlineMimetypes) {
+    it(`shows ${mimetype} in the browser`, async () => {
+      const download = await uploadAndDownload("shown", "private", mimetype);
+
+      assert.equal(download.status, 200);
+      assert.equal(download.headers.get("content-type"), mimetype);
+      assert.match(
+        download.headers.get("content-disposition") ?? "",
+        /^inline; /,
+      );
+      assert.equal(download.headers.get("content-security-policy"), null);
+    });
+  }
+
+  for (const mimetype of AttachmentMimetypes) {
+    it(`sends ${mimetype} as a sandboxed attachment`, async () => {
+      const download = await uploadAndDownload("saved", "public", mimetype);
+
+      assert.equal(download.status, 200);
+      assert.equal(download.headers.get("content-type"), mimetype);
+      assert.equal(
+        download.headers.get("content-disposition"),
+        `attachment; filename="saved"; filename*=UTF-8''saved`,
+      );
+      assert.equal(download.headers.get("content-security-policy"), "sandbox");
+    });
+  }
+
+  it("keeps the attachment headers when the file is unchanged", async () => {
+    const download = await uploadAndDownload("saved", "public", "text/html");
+    const revalidated = await fetch(download.url, {
+      headers: { "If-None-Match": download.headers.get("etag") ?? "" },
+    });
+
+    assert.equal(revalidated.status, 304);
+    assert.match(
+      revalidated.headers.get("content-disposition") ?? "",
+      /^attachment; /,
+    );
+    assert.equal(revalidated.headers.get("content-security-policy"), "sandbox");
+  });
+
   it("encodes filenames with spaces, accents and quotes", async () => {
     const download = await uploadAndDownload(
       'my "final" résumé (1).png',
@@ -98,7 +163,7 @@ describe("download headers", () => {
 
   it("strips control characters and non-ASCII from the quoted filename", () => {
     assert.equal(
-      buildContentDisposition('a\r\nb\\"c\u0007😀.txt'),
+      buildContentDisposition('a\r\nb\\"c\u0007😀.txt', true),
       `inline; filename="abc_.txt"; filename*=UTF-8''a%0D%0Ab%5C%22c%07%F0%9F%98%80.txt`,
     );
   });
@@ -123,10 +188,11 @@ describe("download headers", () => {
 async function uploadAndDownload(
   filename: string,
   visibility: Visibility,
+  mimetype = PngMimetype,
 ): Promise<Response> {
   const upload = await CreateUploadUrl({
     filename,
-    mimetype: PngMimetype,
+    mimetype,
     size: PngBytes.length,
     visibility,
   });

@@ -111,6 +111,8 @@ The client sends the file with `PUT upload.uploadUrl` and the returned `upload.h
 
 A private file is sent with an `ETag` and `Cache-Control: private, no-cache`. A browser that requests the same `read.url` again gets a `304` without the content while the file is unchanged and the URL has not expired. Each `CreateReadUrl` call returns a new URL, so keep one and reuse it until it is close to its `expiresAt` to benefit from the browser cache.
 
+The read URL shows images, audio, video, PDF, plain text, CSV, and Markdown in the browser. Any other type, such as HTML or SVG, is sent as an attachment with `Content-Security-Policy: sandbox`, so an uploaded file never runs as a page of the API's origin. An SVG still shows in an `<img>`.
+
 ## Platform notes
 
 - Resource keys and upload paths use `/` as the separator and stay inside their storage. The module rejects `.` and `..` segments.
