@@ -132,8 +132,8 @@ The read URL shows images, audio, video, PDF, plain text, CSV, and Markdown in t
 
 | Package                              | Supported | Tested with |
 | ------------------------------------ | --------- | ----------- |
-| `@antelopejs/interface-api`          | `~0.4.0`  | `0.4.0`     |
-| `@antelopejs/interface-core`         | `~0.5.1`  | `0.5.5`     |
+| `@antelopejs/interface-api`          | `~0.4.0`  | `0.4.1`     |
+| `@antelopejs/interface-core`         | `~0.5.1`  | `0.5.6`     |
 | `@antelopejs/interface-file-storage` | `~0.1.6`  | `0.1.11`    |
 
 <!-- antelopejs-docs-compat:end -->
