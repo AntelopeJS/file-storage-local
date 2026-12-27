@@ -14,7 +14,12 @@ import {
   WriteStream,
 } from "@antelopejs/interface-api";
 
-import { getStorageConfig, getTokenManager } from "../module-config";
+import {
+  getStorageConfig,
+  getTokenManager,
+  hasNamedStorage,
+} from "../module-config";
+import type { TokenManager } from "../storage/token-manager";
 import {
   buildContentDisposition,
   isInlineContentType,
@@ -31,9 +36,52 @@ function hasErrorName(error: unknown, name: string): error is Error {
   return error instanceof Error && error.name === name;
 }
 
-const BareStorageError = {
+type DownloadError = { error: string };
+
+interface DownloadRefusal {
+  status: number;
+  body: DownloadError;
+}
+
+const BareStorageError: DownloadError = {
   error: 'The "storage" query parameter needs a storage name.',
 };
+
+/** Answers a streamed download with a JSON error body and the given status, before any file bytes. */
+function streamJson(
+  context: RequestContext,
+  stream: PassThrough,
+  status: number,
+  body: DownloadError,
+): void {
+  context.response.setStatus(status);
+  stream.write(JSON.stringify(body));
+  stream.end();
+}
+
+/** The reason a private download is refused, or `null` when the read token authorizes `resourceKey`. */
+async function authorizeDownload(
+  tokenManager: TokenManager,
+  token: QueryValue,
+  resourceKey: string,
+): Promise<DownloadRefusal | null> {
+  if (token === undefined || token === true)
+    return {
+      status: 403,
+      body: { error: "Access denied. Token required for private files." },
+    };
+  const readToken = await tokenManager.getReadToken(token);
+  if (!readToken)
+    return { status: 403, body: { error: "Invalid or expired token" } };
+  if (readToken.expiresAt < Date.now())
+    return { status: 403, body: { error: "Token expired" } };
+  if (readToken.resourceKey !== resourceKey)
+    return {
+      status: 403,
+      body: { error: "Token does not match requested resource" },
+    };
+  return null;
+}
 
 /**
  * File Storage HTTP Controller
@@ -63,6 +111,8 @@ export class FileStorageController extends Controller("file-storage") {
     @Context() context: RequestContext,
   ): Promise<HTTPResult> {
     if (storage === true) return new HTTPResult(400, BareStorageError);
+    if (storage !== undefined && !hasNamedStorage(storage))
+      return new HTTPResult(404, { error: "Storage not found" });
     const tokenManager = getTokenManager(storage);
 
     const uploadToken = await tokenManager.getUploadToken(token);
@@ -151,65 +201,44 @@ export class FileStorageController extends Controller("file-storage") {
     @Context() context: RequestContext,
   ): Promise<void> {
     if (storage === true) {
-      context.response.setStatus(400);
-      stream.write(JSON.stringify(BareStorageError));
-      stream.end();
+      streamJson(context, stream, 400, BareStorageError);
+      return;
+    }
+    if (storage !== undefined && !hasNamedStorage(storage)) {
+      streamJson(context, stream, 404, { error: "Storage not found" });
       return;
     }
     const tokenManager = getTokenManager(storage);
 
     if (!resourceKey) {
-      context.response.setStatus(400);
-      stream.write(JSON.stringify({ error: "Resource key required" }));
-      stream.end();
+      streamJson(context, stream, 400, { error: "Resource key required" });
       return;
     }
 
-    const decodedResourceKey = decodeURIComponent(resourceKey);
+    let decodedResourceKey: string;
+    try {
+      decodedResourceKey = decodeURIComponent(resourceKey);
+    } catch {
+      streamJson(context, stream, 400, { error: "Malformed resource key" });
+      return;
+    }
 
     const metadata = await tokenManager.getFileMetadata(decodedResourceKey);
     if (!metadata) {
-      context.response.setStatus(404);
-      stream.write(JSON.stringify({ error: "File metadata not found" }));
-      stream.end();
+      streamJson(context, stream, 404, { error: "File metadata not found" });
       return;
     }
 
     const config = getStorageConfig(storage);
     const visibility = metadata.visibility ?? config.defaultVisibility;
     if (visibility === "private") {
-      if (token === undefined || token === true) {
-        context.response.setStatus(403);
-        stream.write(
-          JSON.stringify({
-            error: "Access denied. Token required for private files.",
-          }),
-        );
-        stream.end();
-        return;
-      }
-
-      const readToken = await tokenManager.getReadToken(token);
-      if (!readToken) {
-        context.response.setStatus(403);
-        stream.write(JSON.stringify({ error: "Invalid or expired token" }));
-        stream.end();
-        return;
-      }
-
-      if (readToken.expiresAt < Date.now()) {
-        context.response.setStatus(403);
-        stream.write(JSON.stringify({ error: "Token expired" }));
-        stream.end();
-        return;
-      }
-
-      if (readToken.resourceKey !== decodedResourceKey) {
-        context.response.setStatus(403);
-        stream.write(
-          JSON.stringify({ error: "Token does not match requested resource" }),
-        );
-        stream.end();
+      const refusal = await authorizeDownload(
+        tokenManager,
+        token,
+        decodedResourceKey,
+      );
+      if (refusal) {
+        streamJson(context, stream, refusal.status, refusal.body);
         return;
       }
     }
@@ -267,9 +296,7 @@ export class FileStorageController extends Controller("file-storage") {
       return;
     } catch (error: unknown) {
       Logging.Error("File download error:", error);
-      context.response.setStatus(500);
-      stream.write(JSON.stringify({ error: "Failed to read file" }));
-      stream.end();
+      streamJson(context, stream, 500, { error: "Failed to read file" });
       return;
     }
   }

@@ -61,6 +61,18 @@ export function getStorageConfig(storage?: string): StorageConfig {
   return named;
 }
 
+/**
+ * Whether `storage` names a configured named storage. The default storage is
+ * addressed by omitting the argument, so the reserved name `default` and any
+ * unknown name are not named storages. A route checks this before it resolves
+ * a client-supplied `storage` query value, so an unknown name answers 404
+ * rather than throwing a 500 from {@link getTokenManager} or
+ * {@link getStorageConfig}.
+ */
+export function hasNamedStorage(storage: string): boolean {
+  return getConfig().storages?.has(storage) ?? false;
+}
+
 export function getTokenManager(storage?: string): TokenManager {
   if (storage) {
     const manager = tokenManagers.get(storage);
