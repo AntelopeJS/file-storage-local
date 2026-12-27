@@ -39,7 +39,6 @@ const UploadTokensDirectory = "upload";
 const ReadTokensDirectory = "read";
 const ConsumedTokensDirectory = "consumed";
 const JsonFileSuffix = ".json";
-const PathTrimRegex = /^\/|\/$/g;
 const DotCharacter = ".";
 const KeySeparator = "/";
 const SafeExtensionPattern = /^[\p{L}\p{N}_-]{1,16}$/u;
@@ -527,5 +526,5 @@ function normalizePath(path?: string): string {
   if (!path) {
     return "";
   }
-  return path.replace(PathTrimRegex, "");
+  return path.split(KeySeparator).filter(Boolean).join(KeySeparator);
 }

@@ -131,6 +131,24 @@ describe("resource keys on the local filesystem", () => {
     });
   });
 
+  it("promotes a staged upload whatever redundant slashes its path repeats", async () => {
+    for (const path of ["uploads//", "//uploads", "/uploads//2026/"]) {
+      const staged = manager.toStagedResourceKey(
+        manager.generateResourceKey("file.txt"),
+        path,
+      );
+      await upload(staged);
+      const promoted = await manager.promoteFile(staged);
+      assert.equal(
+        await fs.readFile(manager.getFilePath(promoted), "utf8"),
+        Body,
+        path,
+      );
+      await manager.deleteFile(promoted);
+      await manager.deleteFileMetadata(promoted);
+    }
+  });
+
   it("stores and promotes keys whose path exceeds the Windows MAX_PATH limit", async () => {
     const folder = Array.from({ length: DeepFolderCount }, (_, index) =>
       `${index}`.padStart(DeepFolderNameLength, "f"),
