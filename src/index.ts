@@ -29,6 +29,13 @@ const DefaultUploadTokenExpiration = 3600;
 const DefaultReadTokenExpiration = 60;
 const DefaultCleanupInterval = 300;
 const MillisecondsPerSecond = 1000;
+/**
+ * The largest delay `setInterval` accepts. A larger value overflows its 32-bit
+ * signed delay and wraps to 1 ms, which turns a long `cleanupInterval` into a
+ * busy loop. Cleanup is idempotent, so running it at most this often (about
+ * 24.8 days) rather than the configured period is harmless.
+ */
+const MaxTimerDelay = 2_147_483_647;
 const CleanupErrorPrefix = "[file-storage-local] Cleanup error:";
 /**
  * Logged outside dev mode. Files on a disk that disappears with the instance
@@ -134,9 +141,12 @@ function startCleanupInterval(entry: StorageEntry): void {
   if (config.cleanupInterval <= 0) return;
   const manager = getTokenManager(entry.storage);
   cleanupIntervals.push(
-    setInterval(() => {
-      void runLoggedCleanup(config, manager);
-    }, config.cleanupInterval * MillisecondsPerSecond),
+    setInterval(
+      () => {
+        void runLoggedCleanup(config, manager);
+      },
+      Math.min(config.cleanupInterval * MillisecondsPerSecond, MaxTimerDelay),
+    ),
   );
 }
 

@@ -8,7 +8,8 @@ import {
   WriteFile,
 } from "@antelopejs/interface-file-storage";
 
-import { getTokenManager } from "../module-config";
+import { getConfig, getTokenManager } from "../module-config";
+import { start, stop } from "../index";
 import type { StoredFileMetadata } from "../storage/token-manager";
 
 const Bare = "bare";
@@ -21,6 +22,7 @@ const ReadSeconds = 60;
 const DefaultReadSeconds = 60;
 const SeedTimestamp = 1767225600000;
 const MillisecondsPerSecond = 1000;
+const ThirtyDaysInSeconds = 2_592_000;
 const created: string[] = [];
 
 describe("a named storage that sets only its path and base URL", () => {
@@ -74,6 +76,30 @@ describe("a named storage with its own cleanup interval and staging expiration",
       await new Promise((resolve) => setTimeout(resolve, SweepPollMs));
     }
     assert.equal(await FileExists(resourceKey, Swept), false);
+  });
+});
+
+describe("a cleanup interval longer than a 32-bit timer", () => {
+  it("does not sweep the instant it starts", async () => {
+    const config = getConfig();
+    const previousInterval = config.cleanupInterval;
+    const manager = getTokenManager();
+    const expired = await manager.createReadToken("stale.txt", SeedTimestamp);
+    stop();
+    config.cleanupInterval = ThirtyDaysInSeconds;
+    start();
+    try {
+      await new Promise((resolve) => setTimeout(resolve, SweepPollMs));
+      assert.ok(
+        await manager.getReadToken(expired.token),
+        "a large interval overflowed the timer and swept at once",
+      );
+    } finally {
+      stop();
+      config.cleanupInterval = previousInterval;
+      start();
+      await manager.deleteReadToken(expired.token);
+    }
   });
 });
 
