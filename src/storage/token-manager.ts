@@ -12,6 +12,7 @@ import {
   type Visibility,
 } from "@antelopejs/interface-file-storage";
 
+import { relocateFile, type StoredLocation } from "./move";
 import { promoteFile } from "./promotion";
 import {
   ensureDirectory,
@@ -21,7 +22,6 @@ import {
   publishFile,
   publishJson,
   removeFile,
-  replaceFile,
 } from "./publication";
 import { isStorableKey, resolveKeyPath } from "./resource-key";
 import {
@@ -39,6 +39,7 @@ const UploadTokensDirectory = "upload";
 const ReadTokensDirectory = "read";
 const ConsumedTokensDirectory = "consumed";
 const JsonFileSuffix = ".json";
+const AbsentFileCodes = ["ENOENT", "ENOTDIR", "ENAMETOOLONG"];
 const DotCharacter = ".";
 const KeySeparator = "/";
 const SafeExtensionPattern = /^[\p{L}\p{N}_-]{1,16}$/u;
@@ -265,6 +266,45 @@ export class TokenManager {
     return metadata;
   }
 
+  /**
+   * The metadata record of a key, whether or not its bytes exist, or `null`
+   * when there is none. Rejects when the record exists but cannot be read.
+   */
+  private async readFileMetadata(
+    resourceKey: string,
+  ): Promise<StoredFileMetadata | null> {
+    if (!isStorableKey(resourceKey)) return null;
+    try {
+      return await this.parseJsonFile<StoredFileMetadata>(
+        this.getMetadataPath(resourceKey),
+      );
+    } catch (error: unknown) {
+      if (AbsentFileCodes.some((code) => hasCode(error, code))) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * Deletes a file and its metadata. Rejects when the metadata cannot be read
+   * and the bytes are not at the key itself, since only the metadata says
+   * where they are.
+   */
+  async deleteStoredFile(resourceKey: string): Promise<void> {
+    await this.deleteFile(resourceKey, await this.findStoredPath(resourceKey));
+    await this.deleteFileMetadata(resourceKey);
+  }
+
+  private async findStoredPath(
+    resourceKey: string,
+  ): Promise<string | undefined> {
+    try {
+      return (await this.readFileMetadata(resourceKey))?.path;
+    } catch (error: unknown) {
+      if (await this.fileExists(resourceKey)) return undefined;
+      throw error;
+    }
+  }
+
   async deleteFileMetadata(resourceKey: string): Promise<void> {
     await removeFile(this.getMetadataPath(resourceKey));
   }
@@ -306,42 +346,21 @@ export class TokenManager {
   }
 
   async moveFile(sourceKey: string, destKey: string): Promise<void> {
-    if (sourceKey === destKey) {
-      return;
-    }
-    const sourceMetadata = await this.getFileMetadata(sourceKey);
-    if (!(await this.fileExists(sourceKey, sourceMetadata?.path))) {
-      return;
-    }
-    const sourceFilePath = this.getFilePath(sourceKey, sourceMetadata?.path);
-    const destFilePath = this.getFilePath(destKey);
-    await fs.mkdir(dirname(destFilePath), { recursive: true });
-    await replaceFile(sourceFilePath, destFilePath);
-    await this.relocateMetadata(sourceKey, destKey, sourceMetadata);
+    const metadata = await this.readFileMetadata(sourceKey);
+    if (!(await this.fileExists(sourceKey, metadata?.path))) return;
+    await relocateFile(
+      this.locationOf(sourceKey, metadata?.path),
+      this.locationOf(destKey),
+      metadata,
+    );
   }
 
-  private async relocateMetadata(
-    sourceKey: string,
-    destKey: string,
-    sourceMetadata: StoredFileMetadata | null,
-  ): Promise<void> {
-    if (!sourceMetadata) {
-      return;
-    }
-    const destMetadata: StoredFileMetadata = {
-      resourceKey: destKey,
-      mimetype: sourceMetadata.mimetype,
-      size: sourceMetadata.size,
-      lastModified: sourceMetadata.lastModified,
+  private locationOf(resourceKey: string, path?: string): StoredLocation {
+    return {
+      resourceKey,
+      filePath: this.getFilePath(resourceKey, path),
+      metadataPath: this.getMetadataPath(resourceKey),
     };
-    if (sourceMetadata.metadata) {
-      destMetadata.metadata = sourceMetadata.metadata;
-    }
-    if (sourceMetadata.visibility) {
-      destMetadata.visibility = sourceMetadata.visibility;
-    }
-    await this.saveFileMetadata(destMetadata);
-    await this.deleteFileMetadata(sourceKey);
   }
 
   async cleanupExpiredTokens(): Promise<TokenCleanupResult> {
@@ -471,12 +490,16 @@ export class TokenManager {
 
   private async readJsonFile<T>(path: string): Promise<T | null> {
     try {
-      const content = await fs.readFile(path, "utf-8");
-      // SAFETY: only writeJsonFile and publishJson write these files, each from the UploadToken, ReadToken or StoredFileMetadata of the same path, and each caller asks for the type of the path it reads (the cleanup only for the expiresAt every token kind holds).
-      return JSON.parse(content) as T;
+      return await this.parseJsonFile<T>(path);
     } catch {
       return null;
     }
+  }
+
+  private async parseJsonFile<T>(path: string): Promise<T> {
+    const content = await fs.readFile(path, "utf-8");
+    // SAFETY: only writeJsonFile and publishJson write these files, each from the UploadToken, ReadToken or StoredFileMetadata of the same path, and each caller asks for the type of the path it reads (the cleanup only for the expiresAt every token kind holds).
+    return JSON.parse(content) as T;
   }
 
   private async writeJsonFile(
