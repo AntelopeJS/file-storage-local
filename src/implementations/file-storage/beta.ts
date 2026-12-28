@@ -221,10 +221,7 @@ export namespace internal {
     resourceKey: string,
     storage?: string,
   ): Promise<void> => {
-    const tokenManager = getTokenManager(storage);
-    const metadata = await tokenManager.getFileMetadata(resourceKey);
-    await tokenManager.deleteFile(resourceKey, metadata?.path);
-    await tokenManager.deleteFileMetadata(resourceKey);
+    await getTokenManager(storage).deleteStoredFile(resourceKey);
   };
 
   export const fileExists = async (

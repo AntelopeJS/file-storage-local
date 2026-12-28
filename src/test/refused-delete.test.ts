@@ -17,9 +17,15 @@ const Mimetype = "text/plain";
 const HourMs = 3_600_000;
 const StagingMaxAgeMs = 1000;
 
-async function store(staging = false): Promise<string> {
+async function store(staging = false, path = ""): Promise<string> {
   const { resourceKey } = await WriteFile(
-    { filename: "kept.txt", mimetype: Mimetype, size: Content.length, staging },
+    {
+      filename: "kept.txt",
+      mimetype: Mimetype,
+      size: Content.length,
+      staging,
+      path,
+    },
     Content,
   );
   return resourceKey;
@@ -74,6 +80,37 @@ describe("deletes the disk refuses", () => {
 
     await assert.doesNotReject(DeleteFile(resourceKey));
     await assert.doesNotReject(DeleteFile("never/stored.txt"));
+  });
+
+  it("rejects while the metadata that says where the file is cannot be read", async () => {
+    const resourceKey = await store(false, "folder");
+    const manager = getTokenManager();
+    const metadataPath = join(
+      getConfig().storagePath,
+      "metadata",
+      `${resourceKey}.json`,
+    );
+    const metadata = await fs.readFile(metadataPath, "utf8");
+    await fs.writeFile(metadataPath, "{");
+
+    await assert.rejects(DeleteFile(resourceKey), SyntaxError);
+
+    assert.equal(await manager.fileExists(resourceKey, "folder"), true);
+    await fs.writeFile(metadataPath, metadata);
+    await DeleteFile(resourceKey);
+    assert.equal(await manager.fileExists(resourceKey, "folder"), false);
+  });
+
+  it("deletes a file stored at its key whatever its metadata holds", async () => {
+    const resourceKey = await store();
+    await fs.writeFile(
+      join(getConfig().storagePath, "metadata", `${resourceKey}.json`),
+      "{",
+    );
+
+    await DeleteFile(resourceKey);
+
+    assert.equal(await getTokenManager().fileExists(resourceKey), false);
   });
 
   it("answers an expired upload URL with 403 when its token cannot be deleted", async () => {

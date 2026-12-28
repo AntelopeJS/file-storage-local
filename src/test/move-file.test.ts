@@ -54,6 +54,33 @@ async function withRenameBlockedByDestination(
   }
 }
 
+async function withFailingMetadata(
+  call: "writeFile" | "rename",
+  run: () => Promise<void>,
+): Promise<void> {
+  const { writeFile, rename } = fs;
+  let armed = true;
+  const failOnce = () => {
+    if (!armed) return;
+    armed = false;
+    throw permissionError(call);
+  };
+  fs.writeFile = async (...args) => {
+    if (call === "writeFile") failOnce();
+    return writeFile(...args);
+  };
+  fs.rename = async (from, to) => {
+    if (call === "rename" && String(to).endsWith(".json")) failOnce();
+    return rename(from, to);
+  };
+  try {
+    await run();
+  } finally {
+    fs.writeFile = writeFile;
+    fs.rename = rename;
+  }
+}
+
 describe("moving files over an existing destination", () => {
   beforeEach(async () => {
     root = await fs.mkdtemp(join(tmpdir(), "local-move-"));
@@ -86,6 +113,65 @@ describe("moving files over an existing destination", () => {
     );
     assert.equal(await fs.readFile(destination, "utf8"), Moved);
   });
+
+  it("keeps a file moved to another spelling of its own key", async () => {
+    await seedDestination();
+    await manager.moveFile(StageKey, "folder/kept.txt");
+
+    await manager.moveFile("folder/kept.txt", "folder//kept.txt");
+
+    for (const key of ["folder/kept.txt", "folder//kept.txt"])
+      assert.equal((await manager.getFileMetadata(key))?.size, Moved.length);
+    assert.equal(
+      await fs.readFile(manager.getFilePath("folder/kept.txt"), "utf8"),
+      Moved,
+    );
+  });
+
+  it("keeps the bytes of a file moved to the place they are already stored", async () => {
+    const token = await manager.createUploadToken({
+      resourceKey: "kept.txt",
+      path: "folder",
+      mimetype: Mime,
+      size: Moved.length,
+      expiresAt: Date.now() + Lifetime,
+    });
+    await manager.saveUpload(token.token, Buffer.from(Moved));
+
+    await manager.moveFile("kept.txt", "folder/kept.txt");
+
+    assert.equal(await manager.getFileMetadata("kept.txt"), null);
+    assert.equal(
+      (await manager.getFileMetadata("folder/kept.txt"))?.size,
+      Moved.length,
+    );
+  });
+
+  for (const call of ["writeFile", "rename"] as const) {
+    it(`keeps the source when the metadata ${call} fails, and completes a retry`, async () => {
+      await seedDestination();
+      await assert.rejects(
+        withFailingMetadata(call, () => manager.moveFile(StageKey, "new.txt")),
+        { code: "EPERM" },
+      );
+      assert.equal(
+        (await manager.getFileMetadata(StageKey))?.size,
+        Moved.length,
+      );
+
+      await manager.moveFile(StageKey, "new.txt");
+
+      assert.equal(
+        (await manager.getFileMetadata("new.txt"))?.size,
+        Moved.length,
+      );
+      assert.equal(
+        await fs.readFile(manager.getFilePath("new.txt"), "utf8"),
+        Moved,
+      );
+      assert.equal(await manager.fileExists(StageKey), false);
+    });
+  }
 
   it("keeps rename failures fatal on posix platforms", async () => {
     const destination = await seedDestination();

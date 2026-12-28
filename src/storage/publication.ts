@@ -49,6 +49,11 @@ function comparablePath(path: string): string {
     : resolved;
 }
 
+/** Whether two paths name the same file, by spelling: on Windows letter case does not count. */
+export function isSamePath(path: string, other: string): boolean {
+  return comparablePath(path) === comparablePath(other);
+}
+
 export async function syncDirectory(path: string): Promise<void> {
   const directory = await fs.open(path, "r");
   try {
@@ -83,6 +88,20 @@ export async function replaceFile(
       throw error;
     await removeFile(destination);
     await fs.rename(source, destination);
+  }
+}
+
+export async function replaceWithLink(
+  source: string,
+  destination: string,
+): Promise<void> {
+  await ensureDirectory(dirname(destination));
+  const temporary = `${destination}.${randomUUID()}.tmp`;
+  await fs.link(source, temporary);
+  try {
+    await replaceFile(temporary, destination);
+  } finally {
+    await removeFile(temporary);
   }
 }
 

@@ -117,7 +117,8 @@ The read URL shows images, audio, video, PDF, plain text, CSV, and Markdown in t
 
 - Resource keys and upload paths use `/` as the separator and stay inside their storage. The module rejects `.` and `..` segments.
 - A generated key keeps the extension of the uploaded file only when the extension has 1 to 16 letters, digits, `_`, or `-`.
-- `DeleteFile` rejects with the system error, such as `EACCES` or `EBUSY`, when the disk refuses to remove the file. The file then stays available, so the call can be repeated. Deleting a missing file succeeds.
+- `DeleteFile` rejects with the system error, such as `EACCES` or `EBUSY`, when the disk refuses to remove the file. The file then stays available, so the call can be repeated. Deleting a missing file succeeds. When a file was uploaded with a `path` and its metadata cannot be read, `DeleteFile` rejects too, because only the metadata says where the file is.
+- `MoveFile` keeps the source until the destination is complete, so a move that fails can be repeated.
 - The module publishes files with hard links, so storage folders must be on a filesystem that supports them. On Windows, use NTFS.
 - On Windows, keys that differ only by letter case address the same file. The module rejects segments that Windows cannot store: reserved characters, control characters, a trailing dot or space, and device names such as `CON` or `NUL`.
 
