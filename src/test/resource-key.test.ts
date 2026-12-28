@@ -149,6 +149,17 @@ describe("resource keys on the local filesystem", () => {
     }
   });
 
+  it("promotes a staged upload whose posix path holds a backslash", async function () {
+    if (process.platform === WindowsPlatform) return this.skip();
+    const staged = manager.toStagedResourceKey("file.txt", "a\\b");
+    await upload(staged);
+    assert.equal(await manager.promoteFile(staged), "a\\b/file.txt");
+    assert.equal(
+      await fs.readFile(join(root, "files", "a\\b", "file.txt"), "utf8"),
+      Body,
+    );
+  });
+
   it("stores and promotes keys whose path exceeds the Windows MAX_PATH limit", async () => {
     const folder = Array.from({ length: DeepFolderCount }, (_, index) =>
       `${index}`.padStart(DeepFolderNameLength, "f"),
