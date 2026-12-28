@@ -1,5 +1,35 @@
 # Changelog
 
+## v0.4.0
+
+[compare changes](https://github.com/AntelopeJS/file-storage-local/compare/v0.3.2...v0.4.0)
+
+### 🩹 Fixes
+
+- Return correct errors for bad input and cap the cleanup interval ([#170](https://github.com/AntelopeJS/file-storage-local/pull/170))
+- **storage:** Keep track of a file through a failed move or delete ([#173](https://github.com/AntelopeJS/file-storage-local/pull/173))
+- **storage:** Complete an interrupted promotion on retry ([#174](https://github.com/AntelopeJS/file-storage-local/pull/174))
+- Correct file moves and downloads, and move to interface-file-storage 0.2 ([#177](https://github.com/AntelopeJS/file-storage-local/pull/177))
+
+### 📦 Build
+
+- **deps:** Update the AntelopeJS module locks ([#169](https://github.com/AntelopeJS/file-storage-local/pull/169))
+- **deps:** Update the AntelopeJS module locks ([#176](https://github.com/AntelopeJS/file-storage-local/pull/176))
+
+### 🏡 Chore
+
+- **deps:** Update antelopejs packages ([#168](https://github.com/AntelopeJS/file-storage-local/pull/168))
+- **deps:** Update non-major dependencies ([#172](https://github.com/AntelopeJS/file-storage-local/pull/172))
+- **deps:** Update dependency @antelopejs/interface-api to v0.4.2 ([#171](https://github.com/AntelopeJS/file-storage-local/pull/171))
+
+### ✅ Tests
+
+- Remove 8 redundant tests and speed up the test run ([#175](https://github.com/AntelopeJS/file-storage-local/pull/175))
+
+### ❤️ Contributors
+
+- Antony Rizzitelli
+
 ## v0.3.2
 
 [compare changes](https://github.com/AntelopeJS/file-storage-local/compare/v0.3.1...v0.3.2)
