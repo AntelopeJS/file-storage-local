@@ -6,7 +6,9 @@ import {
   CreateUploadUrl,
   DeleteFile,
   FileExists,
+  FileNotFoundError,
   GetFileMetadata,
+  MoveFile,
   PromoteFile,
   ReadFile,
   STAGING_PREFIX,
@@ -20,7 +22,9 @@ import type {
 
 const ExistingResourceKey = "seed/existing.txt";
 const MetadataOnlyResourceKey = "seed/metadata-only.txt";
+const MissingResourceKey = "seed/missing.txt";
 const StagedResourceKey = `${STAGING_PREFIX}uploads/staged.txt`;
+const PromotedResourceKey = "uploads/staged.txt";
 const SeedTimestamp = 1767225600000;
 const ExistingFileContent = "existing file content";
 const StagedFileContent = "staged file content";
@@ -116,6 +120,10 @@ function registerUrlAndReadTests(): void {
     assert.equal(file.size, ExistingFileContent.length);
     assert.equal(file.mimetype, "text/plain");
     assert.equal((await buffer(file.body)).toString(), ExistingFileContent);
+  });
+
+  it("reports a missing file on a server read", async () => {
+    await assert.rejects(() => ReadFile(MissingResourceKey), FileNotFoundError);
   });
 
   it("answers HEAD download requests with headers only", async () => {
@@ -234,6 +242,16 @@ function registerLifecycleTests(): void {
     });
   });
 
+  it("deletes files from storage", async () => {
+    const existsBeforeDelete = await FileExists(ExistingResourceKey);
+    assert.equal(existsBeforeDelete, true);
+
+    await DeleteFile(ExistingResourceKey);
+
+    const existsAfterDelete = await FileExists(ExistingResourceKey);
+    assert.equal(existsAfterDelete, false);
+  });
+
   it("defaults filename to empty string when metadata filename is not set", async () => {
     const metadata = await GetFileMetadata(MetadataOnlyResourceKey);
     assert.equal(metadata.filename, "");
@@ -262,6 +280,15 @@ function registerLifecycleTests(): void {
     });
 
     assert.equal(response.resourceKey.startsWith(STAGING_PREFIX), false);
+  });
+
+  it("moves a file to a new key with MoveFile", async () => {
+    await seedStagedFile(StagedResourceKey);
+
+    await MoveFile(StagedResourceKey, PromotedResourceKey);
+
+    assert.equal(await FileExists(PromotedResourceKey), true);
+    assert.equal(await FileExists(StagedResourceKey), false);
   });
 
   it("sweeps only expired staged files", async () => {
