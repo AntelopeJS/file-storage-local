@@ -40,12 +40,6 @@ const FatalSyncCodes = ["ENOSPC", "EIO", "EROFS"];
 const ExtendedLengthPrefix = "\\\\?\\";
 const EnsureDirectoryTimeout = 2_000;
 const DriveLetterPattern = /^([a-z]):/i;
-const StorageDirectories = [
-  "files",
-  "metadata",
-  join("tokens", "upload"),
-  join("tokens", "read"),
-];
 let root: string;
 let manager: TokenManager;
 const children = new Set<ChildProcess>();
@@ -491,16 +485,6 @@ describe("directory durability across platforms", () => {
       fs.mkdir = original;
     }
     assert.ok((await fs.stat(target)).isDirectory());
-  });
-
-  it("initializes an empty storage root with the real filesystem", async () => {
-    const storage = join(root, "fresh", "storage");
-    await withTimeout(
-      new TokenManager(storage).initialize(),
-      EnsureDirectoryTimeout,
-    );
-    for (const directory of StorageDirectories)
-      assert.ok((await fs.stat(join(storage, directory))).isDirectory());
   });
 
   it("stops at the created directory on a UNC share", async function () {

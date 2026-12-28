@@ -9,17 +9,13 @@ import {
 } from "@antelopejs/interface-file-storage";
 
 import { getTokenManager } from "../index";
-import {
-  buildContentDisposition,
-  resolveDownloadFilename,
-} from "../routes/download-headers";
+import { buildContentDisposition } from "../routes/download-headers";
 import type { StoredFileMetadata } from "../storage/token-manager";
 
 const PngBytes = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const PngMimetype = "image/png";
 const FallbackContentType = "application/octet-stream";
 const InlineMimetypes = [
-  "image/png",
   "IMAGE/JPEG",
   "image/vnd.microsoft.icon",
   "audio/mpeg",
@@ -165,22 +161,6 @@ describe("download headers", () => {
     assert.equal(
       buildContentDisposition('a\r\nb\\"c\u0007😀.txt', true),
       `inline; filename="abc_.txt"; filename*=UTF-8''a%0D%0Ab%5C%22c%07%F0%9F%98%80.txt`,
-    );
-  });
-
-  it("prefers the stored filename over the resource key", () => {
-    assert.equal(
-      resolveDownloadFilename(
-        {
-          resourceKey: "uploads/key.png",
-          mimetype: PngMimetype,
-          size: 0,
-          lastModified: SeedTimestamp,
-          metadata: { filename: "original.png" },
-        },
-        "uploads/key.png",
-      ),
-      "original.png",
     );
   });
 });

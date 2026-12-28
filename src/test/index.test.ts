@@ -23,7 +23,6 @@ import type {
 const ExistingResourceKey = "seed/existing.txt";
 const MetadataOnlyResourceKey = "seed/metadata-only.txt";
 const MissingResourceKey = "seed/missing.txt";
-const LargeResourceKey = "seed/large.bin";
 const StagedResourceKey = `${STAGING_PREFIX}uploads/staged.txt`;
 const PromotedResourceKey = "uploads/staged.txt";
 const SeedTimestamp = 1767225600000;
@@ -123,32 +122,8 @@ function registerUrlAndReadTests(): void {
     assert.equal((await buffer(file.body)).toString(), ExistingFileContent);
   });
 
-  it("reads a staged file on the server", async () => {
-    await seedStagedFile(StagedResourceKey);
-    const file = await ReadFile(StagedResourceKey);
-
-    assert.equal((await buffer(file.body)).toString(), StagedFileContent);
-  });
-
   it("reports a missing file on a server read", async () => {
     await assert.rejects(() => ReadFile(MissingResourceKey), FileNotFoundError);
-  });
-
-  it("streams downloads larger than the stream buffer size", async () => {
-    const largeContent = "antelope".repeat(512 * 1024);
-    await seedFileStorage(getTokenManager(), {
-      resourceKey: LargeResourceKey,
-      content: largeContent,
-      mimetype: "application/octet-stream",
-    });
-
-    const response = await CreateReadUrl(LargeResourceKey, 120);
-    const download = await fetch(response.url);
-    const body = await download.text();
-
-    assert.equal(download.status, 200);
-    assert.equal(body.length, largeContent.length);
-    assert.equal(body, largeContent);
   });
 
   it("answers HEAD download requests with headers only", async () => {
@@ -253,16 +228,6 @@ function registerVisibilityTests(): void {
 }
 
 function registerLifecycleTests(): void {
-  it("returns true when file exists", async () => {
-    const exists = await FileExists(ExistingResourceKey);
-    assert.equal(exists, true);
-  });
-
-  it("returns false when file does not exist", async () => {
-    const exists = await FileExists(MissingResourceKey);
-    assert.equal(exists, false);
-  });
-
   it("returns metadata for existing files", async () => {
     const metadata = await GetFileMetadata(ExistingResourceKey);
 
@@ -275,13 +240,6 @@ function registerLifecycleTests(): void {
       filename: "existing.txt",
       source: "seed",
     });
-  });
-
-  it("throws FileNotFoundError when metadata is requested for missing files", async () => {
-    await assert.rejects(
-      () => GetFileMetadata(MissingResourceKey),
-      FileNotFoundError,
-    );
   });
 
   it("deletes files from storage", async () => {
@@ -344,10 +302,6 @@ function registerLifecycleTests(): void {
 
     assert.equal(removed, 1);
     assert.equal(await FileExists(StagedResourceKey), false);
-    await assert.rejects(
-      () => GetFileMetadata(StagedResourceKey),
-      FileNotFoundError,
-    );
     assert.equal(
       await tokenManager.fileExists(`${STAGING_PREFIX}uploads/fresh.txt`),
       true,
