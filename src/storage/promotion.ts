@@ -28,8 +28,7 @@ function destinationKey(sourceKey: string): string {
     !destination ||
     isStagedKey(destination) ||
     !isStorableKey(destination) ||
-    destination.split("/").some((part) => !part) ||
-    destination.includes("\\")
+    destination.split("/").some((part) => !part)
   ) {
     throw new FileConflictError(sourceKey);
   }
@@ -78,27 +77,33 @@ async function readMetadata(
   }
 }
 
-async function isComplete(
+/**
+ * How far the promotion of `sourceKey` got. `interrupted` means that its
+ * metadata is published and its bytes are not. A destination that belongs to
+ * anything else is a conflict.
+ */
+async function readProgress(
   manager: TokenManager,
   metadataPath: string,
   sourceKey: string,
   destination: string,
-): Promise<boolean> {
+): Promise<"none" | "interrupted" | "complete"> {
   const destinationPath = manager.getFilePath(destination);
   const dataExists = await pathExists(destinationPath);
   const metadata = await readMetadata(metadataPath, destination);
   if (!metadata) {
     if (dataExists) throw new FileConflictError(destination);
-    return false;
+    return "none";
   }
-  if (!dataExists || metadata.promotionSource !== sourceKey)
+  if (metadata.promotionSource !== sourceKey)
     throw new FileConflictError(destination);
+  if (!dataExists) return "interrupted";
   const stat = await fs.stat(destinationPath);
   if (!stat.isFile() || stat.size !== metadata.size)
     throw new FileConflictError(destination);
   await syncDirectory(dirname(metadataPath));
   await syncDirectory(dirname(destinationPath));
-  return true;
+  return "complete";
 }
 
 async function publishData(
@@ -117,9 +122,6 @@ async function publishData(
       throw new FileConflictError(sourceKey);
     await handle.sync();
     await publishFile(sourcePath, destinationPath);
-  } catch (error: unknown) {
-    if (hasCode(error, "EEXIST")) throw new FileConflictError(destination);
-    throw error;
   } finally {
     await handle.close();
   }
@@ -136,8 +138,9 @@ export async function promoteFile(
   if (!isStagedKey(sourceKey)) return sourceKey;
   const destination = destinationKey(sourceKey);
   const metadataPath = join(metadataRoot, `${destination}${MetadataSuffix}`);
-  if (await isComplete(manager, metadataPath, sourceKey, destination))
-    return destination;
+  const progress = () =>
+    readProgress(manager, metadataPath, sourceKey, destination);
+  if ((await progress()) === "complete") return destination;
   const source = await readMetadata(
     join(metadataRoot, `${sourceKey}${MetadataSuffix}`),
     sourceKey,
@@ -145,8 +148,13 @@ export async function promoteFile(
   if (
     !source ||
     !(await pathExists(manager.getFilePath(sourceKey, source.path)))
-  )
-    throw new FileNotFoundError(sourceKey);
+  ) {
+    const current = await progress();
+    if (current === "complete") return destination;
+    throw current === "none"
+      ? new FileNotFoundError(sourceKey)
+      : new FileConflictError(destination);
+  }
   const metadata = {
     ...source,
     resourceKey: destination,
@@ -157,10 +165,16 @@ export async function promoteFile(
     await publishJson(metadataPath, metadata);
   } catch (error: unknown) {
     if (!hasCode(error, "EEXIST")) throw error;
-    if (await isComplete(manager, metadataPath, sourceKey, destination))
-      return destination;
-    throw new FileConflictError(destination);
   }
-  await publishData(manager, sourceKey, destination, source);
+  const claimed = await progress();
+  if (claimed === "complete") return destination;
+  if (claimed === "none") throw new FileConflictError(destination);
+  try {
+    await publishData(manager, sourceKey, destination, source);
+  } catch (error: unknown) {
+    if (!hasCode(error, "EEXIST") && !hasCode(error, "ENOENT")) throw error;
+    if ((await progress()) !== "complete")
+      throw new FileConflictError(destination);
+  }
   return destination;
 }

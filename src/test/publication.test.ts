@@ -318,7 +318,7 @@ describe("durable upload publication", () => {
 describe("durable promotion publication", () => {
   setup();
 
-  it("rejects an incomplete promotion after process death without deleting the source", async () => {
+  it("completes a promotion that process death interrupted", async () => {
     await seed();
     const pending = worker({
       operation: "promote",
@@ -328,12 +328,50 @@ describe("durable promotion publication", () => {
     await crash(pending.child);
     manager = new TokenManager(root);
     assert.equal(await manager.getFileMetadata(FinalKey), null);
-    await assert.rejects(manager.promoteFile(StageKey), FileConflictError);
+    assert.equal(await manager.promoteFile(StageKey), FinalKey);
     assert.equal(
-      await fs.readFile(manager.getFilePath(StageKey), "utf8"),
+      (await manager.getFileMetadata(FinalKey))?.visibility,
+      "private",
+    );
+    assert.equal(
+      await fs.readFile(manager.getFilePath(FinalKey), "utf8"),
       First,
     );
+    assert.equal(await manager.fileExists(StageKey), false);
   });
+
+  it("rejects a destination whose bytes are missing when another source claimed it", async () => {
+    await seed();
+    await manager.saveFileMetadata({
+      resourceKey: FinalKey,
+      size: First.length,
+      mimetype: Mime,
+      lastModified: Date.now(),
+      promotionSource: `${StageKey}.other`,
+    });
+    await assert.rejects(manager.promoteFile(StageKey), FileConflictError);
+    assert.equal(await manager.fileExists(FinalKey), false);
+    assert.equal(await manager.fileExists(StageKey), true);
+  });
+
+  it("does not bring back a promoted file deleted while a competitor was paused", async () => {
+    await seed();
+    const pending = worker({
+      operation: "promote",
+      barrier: `/files/${FinalKey}`,
+    });
+    await pending.ready;
+    await manager.promoteFile(StageKey);
+    await manager.deleteFile(FinalKey);
+    await manager.deleteFileMetadata(FinalKey);
+    pending.child.send("continue");
+    assert.equal((await pending.result).code, "FILE_CONFLICT");
+    assert.equal(await manager.fileExists(FinalKey), false);
+  });
+});
+
+describe("repeated and competing promotions", () => {
+  setup();
 
   it("reconciles lost promotion acknowledgement using complete trusted provenance with source gone", async () => {
     await seed();
@@ -358,15 +396,14 @@ describe("durable promotion publication", () => {
     );
   });
 
-  it("does not let an incomplete same-source competitor clean up the winner", async () => {
+  it("lets two promotions of the same source both succeed with its bytes", async () => {
     const token = await seed();
     const pending = worker({
       operation: "promote",
       barrier: `/files/${FinalKey}`,
     });
     await pending.ready;
-    await assert.rejects(manager.promoteFile(StageKey), FileConflictError);
-    assert.equal(await manager.fileExists(StageKey), true);
+    assert.equal(await manager.promoteFile(StageKey), FinalKey);
     pending.child.send("continue");
     assert.equal((await pending.result).status, "done");
     assert.equal(await manager.promoteFile(StageKey), FinalKey);
