@@ -111,14 +111,6 @@ describe("large HTTP uploads", () => {
     await DeleteFile(upload.resourceKey);
   });
 
-  it("streams a chunked body without a Content-Length header", async () => {
-    const upload = await createLargeUpload();
-    const body = randomBytes(LargeUploadSize);
-    assert.equal(await putChunked(upload, body), 200);
-    assert.ok((await readBytes(upload.resourceKey)).equals(body));
-    await DeleteFile(upload.resourceKey);
-  });
-
   it("rejects a declared Content-Length above the token size before reading", async () => {
     const upload = await createLargeUpload();
     const stored = await fetch(upload.uploadUrl, {

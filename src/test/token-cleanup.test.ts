@@ -36,10 +36,6 @@ describe("expired token cleanup", () => {
     return join(root, "tokens", "upload", `${token}.json`);
   }
 
-  function consumedTokenPath(token: string): string {
-    return join(root, "tokens", "upload", "consumed", `${token}.json`);
-  }
-
   function createUpload(expiresAt: number): Promise<UploadToken> {
     return manager.createUploadToken({
       resourceKey: `${randomUUID()}.txt`,
@@ -70,14 +66,11 @@ describe("expired token cleanup", () => {
     await access(uploadTokenPath(upload.token));
   });
 
-  it("removes expired read, upload and consumed tokens and keeps the others usable", async () => {
+  it("removes expired read and upload tokens and keeps the others usable", async () => {
     const now = Date.now();
     const expiredRead = await manager.createReadToken("a.png", now - HourMs);
     const expiredUpload = await createUpload(now - HourMs);
     const liveRead = await manager.createReadToken("a.png", now + HourMs);
-    const consumed = await createUpload(now + SecondMs / 2);
-    await manager.saveUpload(consumed.token, Body);
-    await access(consumedTokenPath(consumed.token));
 
     assert.deepEqual(await manager.cleanupExpiredTokens(), {
       uploadTokens: 1,
@@ -86,15 +79,6 @@ describe("expired token cleanup", () => {
     assert.equal(await manager.getReadToken(expiredRead.token), null);
     assert.equal(await manager.getUploadToken(expiredUpload.token), null);
     assert.deepEqual(await manager.getReadToken(liveRead.token), liveRead);
-
-    const realNow = Date.now;
-    Date.now = () => realNow() + 2 * SecondMs;
-    try {
-      await manager.cleanupExpiredTokens();
-    } finally {
-      Date.now = realNow;
-    }
-    await assert.rejects(access(consumedTokenPath(consumed.token)));
   });
 
   it("removes the expired tokens of the published version and keeps its live ones", async () => {

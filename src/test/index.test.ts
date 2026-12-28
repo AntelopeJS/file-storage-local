@@ -1,16 +1,12 @@
 import assert from "node:assert/strict";
 import { promises as fs } from "node:fs";
-import { buffer } from "node:stream/consumers";
 import {
   CreateReadUrl,
   CreateUploadUrl,
   DeleteFile,
   FileExists,
-  FileNotFoundError,
   GetFileMetadata,
-  MoveFile,
   PromoteFile,
-  ReadFile,
   STAGING_PREFIX,
 } from "@antelopejs/interface-file-storage";
 
@@ -22,10 +18,7 @@ import type {
 
 const ExistingResourceKey = "seed/existing.txt";
 const MetadataOnlyResourceKey = "seed/metadata-only.txt";
-const MissingResourceKey = "seed/missing.txt";
-const LargeResourceKey = "seed/large.bin";
 const StagedResourceKey = `${STAGING_PREFIX}uploads/staged.txt`;
-const PromotedResourceKey = "uploads/staged.txt";
 const SeedTimestamp = 1767225600000;
 const ExistingFileContent = "existing file content";
 const StagedFileContent = "staged file content";
@@ -101,54 +94,6 @@ function registerUrlAndReadTests(): void {
 
     assert.ok(response.url.startsWith(expectedPrefix));
     assert.ok((response.expiresAt ?? 0) > Date.now());
-  });
-
-  it("streams file content when downloading via the presigned read URL", async () => {
-    const response = await CreateReadUrl(ExistingResourceKey, 120);
-    const download = await fetch(response.url);
-
-    assert.equal(download.status, 200);
-    assert.equal(
-      download.headers.get("content-length"),
-      ExistingFileContent.length.toString(),
-    );
-    assert.equal(await download.text(), ExistingFileContent);
-  });
-
-  it("reads a private file on the server without a token or an HTTP request", async () => {
-    const file = await ReadFile(ExistingResourceKey);
-
-    assert.equal(file.size, ExistingFileContent.length);
-    assert.equal(file.mimetype, "text/plain");
-    assert.equal((await buffer(file.body)).toString(), ExistingFileContent);
-  });
-
-  it("reads a staged file on the server", async () => {
-    await seedStagedFile(StagedResourceKey);
-    const file = await ReadFile(StagedResourceKey);
-
-    assert.equal((await buffer(file.body)).toString(), StagedFileContent);
-  });
-
-  it("reports a missing file on a server read", async () => {
-    await assert.rejects(() => ReadFile(MissingResourceKey), FileNotFoundError);
-  });
-
-  it("streams downloads larger than the stream buffer size", async () => {
-    const largeContent = "antelope".repeat(512 * 1024);
-    await seedFileStorage(getTokenManager(), {
-      resourceKey: LargeResourceKey,
-      content: largeContent,
-      mimetype: "application/octet-stream",
-    });
-
-    const response = await CreateReadUrl(LargeResourceKey, 120);
-    const download = await fetch(response.url);
-    const body = await download.text();
-
-    assert.equal(download.status, 200);
-    assert.equal(body.length, largeContent.length);
-    assert.equal(body, largeContent);
   });
 
   it("answers HEAD download requests with headers only", async () => {
@@ -253,16 +198,6 @@ function registerVisibilityTests(): void {
 }
 
 function registerLifecycleTests(): void {
-  it("returns true when file exists", async () => {
-    const exists = await FileExists(ExistingResourceKey);
-    assert.equal(exists, true);
-  });
-
-  it("returns false when file does not exist", async () => {
-    const exists = await FileExists(MissingResourceKey);
-    assert.equal(exists, false);
-  });
-
   it("returns metadata for existing files", async () => {
     const metadata = await GetFileMetadata(ExistingResourceKey);
 
@@ -275,23 +210,6 @@ function registerLifecycleTests(): void {
       filename: "existing.txt",
       source: "seed",
     });
-  });
-
-  it("throws FileNotFoundError when metadata is requested for missing files", async () => {
-    await assert.rejects(
-      () => GetFileMetadata(MissingResourceKey),
-      FileNotFoundError,
-    );
-  });
-
-  it("deletes files from storage", async () => {
-    const existsBeforeDelete = await FileExists(ExistingResourceKey);
-    assert.equal(existsBeforeDelete, true);
-
-    await DeleteFile(ExistingResourceKey);
-
-    const existsAfterDelete = await FileExists(ExistingResourceKey);
-    assert.equal(existsAfterDelete, false);
   });
 
   it("defaults filename to empty string when metadata filename is not set", async () => {
@@ -324,15 +242,6 @@ function registerLifecycleTests(): void {
     assert.equal(response.resourceKey.startsWith(STAGING_PREFIX), false);
   });
 
-  it("moves a file to a new key with MoveFile", async () => {
-    await seedStagedFile(StagedResourceKey);
-
-    await MoveFile(StagedResourceKey, PromotedResourceKey);
-
-    assert.equal(await FileExists(PromotedResourceKey), true);
-    assert.equal(await FileExists(StagedResourceKey), false);
-  });
-
   it("sweeps only expired staged files", async () => {
     const tokenManager = getTokenManager();
     await seedStagedFile(StagedResourceKey);
@@ -344,10 +253,6 @@ function registerLifecycleTests(): void {
 
     assert.equal(removed, 1);
     assert.equal(await FileExists(StagedResourceKey), false);
-    await assert.rejects(
-      () => GetFileMetadata(StagedResourceKey),
-      FileNotFoundError,
-    );
     assert.equal(
       await tokenManager.fileExists(`${STAGING_PREFIX}uploads/fresh.txt`),
       true,

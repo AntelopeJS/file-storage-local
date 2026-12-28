@@ -3,6 +3,7 @@ import {
   CreateReadUrl,
   CreateUploadUrl,
   DeleteFile,
+  FileExists,
   type PresignedUploadResponse,
   type Visibility,
 } from "@antelopejs/interface-file-storage";
@@ -85,6 +86,16 @@ describe("a request that names a storage the module cannot serve", () => {
     );
     assert.equal(response.status, 400);
     assert.equal(await errorOf(response), "Malformed resource key");
+  });
+});
+
+describe("a call that names a storage the module does not configure", () => {
+  it("is rejected, for an inherited object key such as 'constructor' too", async () => {
+    for (const storage of ["unknown", "constructor"])
+      await assert.rejects(
+        FileExists("any.txt", storage),
+        new RegExp(`Storage '${storage}' not found`),
+      );
   });
 });
 
