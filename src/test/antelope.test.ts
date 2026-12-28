@@ -31,7 +31,7 @@ export default defineConfig({
           swept: {
             storagePath: ".antelope/cache/storage-swept",
             baseUrl: "http://127.0.0.1:3000",
-            cleanupInterval: 1,
+            cleanupInterval: 0.1,
             stagingExpiration: 1,
           },
         },
