@@ -1,6 +1,9 @@
 import { promises as fs } from "node:fs";
+import type { FileHandle } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import type { PassThrough } from "node:stream";
 import { Logging } from "@antelopejs/interface-core/logging";
+import type { Visibility } from "@antelopejs/interface-file-storage";
 import {
   Context,
   Controller,
@@ -19,7 +22,10 @@ import {
   getTokenManager,
   hasNamedStorage,
 } from "../module-config";
-import type { TokenManager } from "../storage/token-manager";
+import type {
+  StoredFileMetadata,
+  TokenManager,
+} from "../storage/token-manager";
 import {
   buildContentDisposition,
   isInlineContentType,
@@ -37,6 +43,11 @@ function hasErrorName(error: unknown, name: string): error is Error {
 }
 
 type DownloadError = { error: string };
+
+const CacheControl: Record<Visibility, string> = {
+  public: "public, max-age=31536000",
+  private: "private, no-cache",
+};
 
 interface DownloadRefusal {
   status: number;
@@ -80,6 +91,26 @@ async function authorizeDownload(
       status: 403,
       body: { error: "Token does not match requested resource" },
     };
+  return null;
+}
+
+/**
+ * Opens the file that `metadata` describes, or gives `null` when a move or a
+ * delete changed it since. The bytes behind an open handle never change, so
+ * metadata read after the open authorizes exactly those bytes.
+ */
+async function openDescribed(
+  tokenManager: TokenManager,
+  resourceKey: string,
+  metadata: StoredFileMetadata,
+): Promise<FileHandle | null> {
+  const handle = await fs.open(
+    tokenManager.getFilePath(resourceKey, metadata.path),
+    "r",
+  );
+  const current = await tokenManager.getFileMetadata(resourceKey);
+  if (isDeepStrictEqual(current, metadata)) return handle;
+  await handle.close();
   return null;
 }
 
@@ -252,6 +283,28 @@ export class FileStorageController extends Controller("file-storage") {
       const unchanged = matchesIfNoneMatch(context.rawRequest, entityTag);
       const contentType = resolveContentType(metadata.mimetype);
       const inline = isInlineContentType(contentType);
+      const isHead = context.rawRequest.method?.toLowerCase() === "head";
+
+      let handle: FileHandle | null = null;
+      if (!unchanged && !isHead) {
+        handle = await openDescribed(
+          tokenManager,
+          decodedResourceKey,
+          metadata,
+        );
+        if (!handle) {
+          streamJson(context, stream, 404, {
+            error: "File metadata not found",
+          });
+          return;
+        }
+        if (context.rawResponse.destroyed) {
+          await handle.close();
+          stream.destroy();
+          return;
+        }
+      }
+
       context.response.getWriteStream(contentType, unchanged ? 304 : 200);
       context.response.addHeader("X-Content-Type-Options", NoSniffHeaderValue);
       context.response.addHeader(
@@ -263,22 +316,16 @@ export class FileStorageController extends Controller("file-storage") {
       );
       if (!inline)
         context.response.addHeader("Content-Security-Policy", SandboxPolicy);
-      context.response.addHeader(
-        "Cache-Control",
-        visibility === "public"
-          ? "public, max-age=31536000"
-          : "private, no-cache",
-      );
+      context.response.addHeader("Cache-Control", CacheControl[visibility]);
       context.response.addHeader("ETag", entityTag);
       if (!unchanged)
         context.response.addHeader("Content-Length", metadata.size.toString());
 
-      if (unchanged || context.rawRequest.method?.toLowerCase() === "head") {
+      if (!handle) {
         stream.end();
         return;
       }
 
-      const handle = await fs.open(filePath, "r");
       const fileStream = handle.createReadStream();
       const abortDownload = (error: Error) => {
         Logging.Error("File download error:", error);
