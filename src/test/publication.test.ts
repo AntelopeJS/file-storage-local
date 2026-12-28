@@ -458,6 +458,7 @@ describe("directory durability across platforms", () => {
       await asPlatform(WindowsPlatform, () =>
         withFailingDirectorySync(code, async () => {
           await new TokenManager(storage).initialize();
+          await syncDirectory(storage);
         }),
       );
       assert.equal((await fs.stat(join(storage, "files"))).isDirectory(), true);

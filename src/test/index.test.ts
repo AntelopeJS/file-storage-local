@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { promises as fs } from "node:fs";
+import { buffer } from "node:stream/consumers";
 import {
   CreateReadUrl,
   CreateUploadUrl,
@@ -7,6 +8,7 @@ import {
   FileExists,
   GetFileMetadata,
   PromoteFile,
+  ReadFile,
   STAGING_PREFIX,
 } from "@antelopejs/interface-file-storage";
 
@@ -94,6 +96,26 @@ function registerUrlAndReadTests(): void {
 
     assert.ok(response.url.startsWith(expectedPrefix));
     assert.ok((response.expiresAt ?? 0) > Date.now());
+  });
+
+  it("streams file content when downloading via the presigned read URL", async () => {
+    const response = await CreateReadUrl(ExistingResourceKey, 120);
+    const download = await fetch(response.url);
+
+    assert.equal(download.status, 200);
+    assert.equal(
+      download.headers.get("content-length"),
+      ExistingFileContent.length.toString(),
+    );
+    assert.equal(await download.text(), ExistingFileContent);
+  });
+
+  it("reads a private file on the server without a token or an HTTP request", async () => {
+    const file = await ReadFile(ExistingResourceKey);
+
+    assert.equal(file.size, ExistingFileContent.length);
+    assert.equal(file.mimetype, "text/plain");
+    assert.equal((await buffer(file.body)).toString(), ExistingFileContent);
   });
 
   it("answers HEAD download requests with headers only", async () => {
