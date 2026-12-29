@@ -49,11 +49,6 @@ const CacheControl: Record<Visibility, string> = {
   private: "private, no-cache",
 };
 
-interface DownloadRefusal {
-  status: number;
-  body: DownloadError;
-}
-
 const BareStorageError: DownloadError = {
   error: 'The "storage" query parameter needs a storage name.',
 };
@@ -75,22 +70,14 @@ async function authorizeDownload(
   tokenManager: TokenManager,
   token: QueryValue,
   resourceKey: string,
-): Promise<DownloadRefusal | null> {
+): Promise<string | null> {
   if (token === undefined || token === true)
-    return {
-      status: 403,
-      body: { error: "Access denied. Token required for private files." },
-    };
+    return "Access denied. Token required for private files.";
   const readToken = await tokenManager.getReadToken(token);
-  if (!readToken)
-    return { status: 403, body: { error: "Invalid or expired token" } };
-  if (readToken.expiresAt < Date.now())
-    return { status: 403, body: { error: "Token expired" } };
+  if (!readToken) return "Invalid or expired token";
+  if (readToken.expiresAt < Date.now()) return "Token expired";
   if (readToken.resourceKey !== resourceKey)
-    return {
-      status: 403,
-      body: { error: "Token does not match requested resource" },
-    };
+    return "Token does not match requested resource";
   return null;
 }
 
@@ -245,11 +232,6 @@ export class FileStorageController extends Controller("file-storage") {
     }
     const tokenManager = getTokenManager(storage);
 
-    if (!resourceKey) {
-      streamJson(context, stream, 400, { error: "Resource key required" });
-      return;
-    }
-
     let decodedResourceKey: string;
     try {
       decodedResourceKey = decodeURIComponent(resourceKey);
@@ -274,7 +256,7 @@ export class FileStorageController extends Controller("file-storage") {
           decodedResourceKey,
         );
         if (refusal) {
-          streamJson(context, stream, refusal.status, refusal.body);
+          streamJson(context, stream, 403, { error: refusal });
           return;
         }
       }
@@ -344,11 +326,9 @@ export class FileStorageController extends Controller("file-storage") {
         stream.destroy();
       });
       fileStream.pipe(stream);
-      return;
     } catch (error: unknown) {
       Logging.Error("File download error:", error);
       streamJson(context, stream, 500, { error: "Failed to read file" });
-      return;
     }
   }
 }

@@ -25,7 +25,6 @@ const FlushableOpenMode = "r+";
 function destinationKey(sourceKey: string): string {
   const destination = stripStagingPrefix(sourceKey);
   if (
-    !destination ||
     isStagedKey(destination) ||
     !isStorableKey(destination) ||
     destination.split("/").some((part) => !part)

@@ -28,7 +28,6 @@
   },
   "scripts": {
     "build": "rimraf dist && tsc",
-    "dev": "ajs project run -w -p playground",
     "format": "oxfmt .",
     "lint:fix": "oxlint --fix",
     "lint": "oxlint",
