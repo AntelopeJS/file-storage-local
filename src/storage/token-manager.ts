@@ -280,14 +280,9 @@ export class TokenManager {
     resourceKey: string,
   ): Promise<StoredFileMetadata | null> {
     if (!isStorableKey(resourceKey)) return null;
-    try {
-      return await this.parseJsonFile<StoredFileMetadata>(
-        this.getMetadataPath(resourceKey),
-      );
-    } catch (error: unknown) {
-      if (AbsentFileCodes.some((code) => hasCode(error, code))) return null;
-      throw error;
-    }
+    return this.readRecord<StoredFileMetadata>(
+      this.getMetadataPath(resourceKey),
+    );
   }
 
   /**
@@ -456,7 +451,10 @@ export class TokenManager {
     path: string,
   ): Promise<T | null> {
     if (!TokenIdentifierPattern.test(token)) return null;
-    const data = await this.readJsonFile<T>(path);
+    const data = await this.readRecord<T>(path).catch((error: unknown) => {
+      if (error instanceof SyntaxError) return null;
+      throw error;
+    });
     if (
       data?.token !== token ||
       !isString(data.resourceKey) ||
@@ -480,9 +478,9 @@ export class TokenManager {
         continue;
       }
       const tokenPath = join(path, file);
-      const tokenData = await this.readJsonFile<{ expiresAt: number }>(
+      const tokenData = await this.readRecord<{ expiresAt: number }>(
         tokenPath,
-      );
+      ).catch(() => null);
       if (!tokenData || tokenData.expiresAt >= now) {
         continue;
       }
@@ -499,18 +497,16 @@ export class TokenManager {
     }
   }
 
-  private async readJsonFile<T>(path: string): Promise<T | null> {
+  /** The JSON record at `path`, or `null` when no file is there. */
+  private async readRecord<T>(path: string): Promise<T | null> {
     try {
-      return await this.parseJsonFile<T>(path);
-    } catch {
-      return null;
+      const content = await fs.readFile(path, "utf-8");
+      // SAFETY: only writeJsonFile and publishJson write these files, each from the UploadToken, ReadToken or StoredFileMetadata of the same path, and each caller asks for the type of the path it reads (the cleanup only for the expiresAt every token kind holds).
+      return JSON.parse(content) as T;
+    } catch (error: unknown) {
+      if (AbsentFileCodes.some((code) => hasCode(error, code))) return null;
+      throw error;
     }
-  }
-
-  private async parseJsonFile<T>(path: string): Promise<T> {
-    const content = await fs.readFile(path, "utf-8");
-    // SAFETY: only writeJsonFile and publishJson write these files, each from the UploadToken, ReadToken or StoredFileMetadata of the same path, and each caller asks for the type of the path it reads (the cleanup only for the expiresAt every token kind holds).
-    return JSON.parse(content) as T;
   }
 
   private async writeJsonFile(
