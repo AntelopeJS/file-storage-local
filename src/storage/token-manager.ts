@@ -23,7 +23,11 @@ import {
   publishJson,
   removeFile,
 } from "./publication";
-import { isStorableKey, resolveKeyPath } from "./resource-key";
+import {
+  InvalidResourceKeyError,
+  isStorableKey,
+  resolveKeyPath,
+} from "./resource-key";
 import {
   createTokenIdentifier,
   identifierProvesUnexpired,
@@ -39,7 +43,7 @@ const UploadTokensDirectory = "upload";
 const ReadTokensDirectory = "read";
 const ConsumedTokensDirectory = "consumed";
 const JsonFileSuffix = ".json";
-const AbsentFileCodes = ["ENOENT", "ENOTDIR", "ENAMETOOLONG"];
+const AbsentFileCodes = ["ENOENT", "ENOTDIR", "ENAMETOOLONG", "EISDIR"];
 const DotCharacter = ".";
 const KeySeparator = "/";
 const SafeExtensionPattern = /^[\p{L}\p{N}_-]{1,16}$/u;
@@ -257,9 +261,11 @@ export class TokenManager {
   async getFileMetadata(
     resourceKey: string,
   ): Promise<StoredFileMetadata | null> {
-    if (!isStorableKey(resourceKey)) return null;
-    const metadata = await this.readJsonFile<StoredFileMetadata>(
-      this.getMetadataPath(resourceKey),
+    const metadata = await this.readFileMetadata(resourceKey).catch(
+      (error: unknown) => {
+        if (error instanceof SyntaxError) return null;
+        throw error;
+      },
     );
     if (!metadata || !(await this.fileExists(resourceKey, metadata.path)))
       return null;
@@ -327,8 +333,13 @@ export class TokenManager {
     try {
       await fs.access(this.getFilePath(resourceKey, path));
       return true;
-    } catch {
-      return false;
+    } catch (error: unknown) {
+      if (
+        error instanceof InvalidResourceKeyError ||
+        AbsentFileCodes.some((code) => hasCode(error, code))
+      )
+        return false;
+      throw error;
     }
   }
 

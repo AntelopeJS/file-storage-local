@@ -108,10 +108,14 @@ async function openDescribed(
     tokenManager.getFilePath(resourceKey, metadata.path),
     "r",
   );
-  const current = await tokenManager.getFileMetadata(resourceKey);
-  if (isDeepStrictEqual(current, metadata)) return handle;
-  await handle.close();
-  return null;
+  let unchanged = false;
+  try {
+    const current = await tokenManager.getFileMetadata(resourceKey);
+    unchanged = isDeepStrictEqual(current, metadata);
+  } finally {
+    if (!unchanged) await handle.close();
+  }
+  return unchanged ? handle : null;
 }
 
 /**
@@ -254,27 +258,27 @@ export class FileStorageController extends Controller("file-storage") {
       return;
     }
 
-    const metadata = await tokenManager.getFileMetadata(decodedResourceKey);
-    if (!metadata) {
-      streamJson(context, stream, 404, { error: "File metadata not found" });
-      return;
-    }
-
-    const config = getStorageConfig(storage);
-    const visibility = metadata.visibility ?? config.defaultVisibility;
-    if (visibility === "private") {
-      const refusal = await authorizeDownload(
-        tokenManager,
-        token,
-        decodedResourceKey,
-      );
-      if (refusal) {
-        streamJson(context, stream, refusal.status, refusal.body);
+    try {
+      const metadata = await tokenManager.getFileMetadata(decodedResourceKey);
+      if (!metadata) {
+        streamJson(context, stream, 404, { error: "File metadata not found" });
         return;
       }
-    }
 
-    try {
+      const config = getStorageConfig(storage);
+      const visibility = metadata.visibility ?? config.defaultVisibility;
+      if (visibility === "private") {
+        const refusal = await authorizeDownload(
+          tokenManager,
+          token,
+          decodedResourceKey,
+        );
+        if (refusal) {
+          streamJson(context, stream, refusal.status, refusal.body);
+          return;
+        }
+      }
+
       const filePath = tokenManager.getFilePath(
         decodedResourceKey,
         metadata.path,
