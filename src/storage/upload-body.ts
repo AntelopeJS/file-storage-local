@@ -1,17 +1,9 @@
 import { UploadValidationError } from "@antelopejs/interface-file-storage";
 
-const SizeMismatchMessage = "Body size mismatch";
-
 export type UploadBody = Uint8Array | AsyncIterable<Uint8Array>;
 
 function sizeMismatch(): UploadValidationError {
-  return new UploadValidationError(SizeMismatchMessage, "SIZE_EXCEEDED");
-}
-
-function toChunks(
-  body: UploadBody,
-): Iterable<Uint8Array> | AsyncIterable<Uint8Array> {
-  return body instanceof Uint8Array ? [body] : body;
+  return new UploadValidationError("Body size mismatch", "SIZE_EXCEEDED");
 }
 
 export async function* exactSizeChunks(
@@ -19,7 +11,7 @@ export async function* exactSizeChunks(
   size: number,
 ): AsyncGenerator<Uint8Array> {
   let received = 0;
-  for await (const chunk of toChunks(body)) {
+  for await (const chunk of body instanceof Uint8Array ? [body] : body) {
     received += chunk.byteLength;
     if (received > size) throw sizeMismatch();
     yield chunk;

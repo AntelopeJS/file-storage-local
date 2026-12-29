@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { promises as fs } from "node:fs";
 import {
   CreateReadUrl,
   CreateUploadUrl,
@@ -8,9 +7,8 @@ import {
   type Visibility,
 } from "@antelopejs/interface-file-storage";
 
-import { getTokenManager } from "../index";
 import { buildContentDisposition } from "../routes/download-headers";
-import type { StoredFileMetadata } from "../storage/token-manager";
+import { seedStoredFile } from "./seed";
 
 const PngBytes = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const PngMimetype = "image/png";
@@ -40,10 +38,9 @@ const AttachmentMimetypes = [
 const ReadSeconds = 60;
 const UnnamedResourceKey = `${STAGING_PREFIX}avatars/unnamed.bin`;
 const UntypedResourceKey = "seed/untyped.bin";
-const SeedTimestamp = 1767225600000;
 const created: string[] = [];
 
-interface SeedFile {
+interface SeedInput {
   resourceKey: string;
   mimetype: string;
   metadata?: Record<string, string>;
@@ -191,19 +188,7 @@ async function downloadResource(resourceKey: string): Promise<Response> {
   return fetch(signed.url);
 }
 
-async function seedFile(seed: SeedFile): Promise<void> {
-  const tokenManager = getTokenManager();
-  await tokenManager.ensureFileDirectory(seed.resourceKey);
-  await fs.writeFile(tokenManager.getFilePath(seed.resourceKey), PngBytes);
-  const metadata: StoredFileMetadata = {
-    resourceKey: seed.resourceKey,
-    mimetype: seed.mimetype,
-    size: PngBytes.length,
-    lastModified: SeedTimestamp,
-  };
-  if (seed.metadata) {
-    metadata.metadata = seed.metadata;
-  }
-  await tokenManager.saveFileMetadata(metadata);
+async function seedFile(seed: SeedInput): Promise<void> {
+  await seedStoredFile({ ...seed, content: PngBytes });
   created.push(seed.resourceKey);
 }

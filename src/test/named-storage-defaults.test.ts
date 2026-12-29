@@ -10,7 +10,7 @@ import {
 
 import { getConfig, getTokenManager } from "../module-config";
 import { start, stop } from "../index";
-import type { StoredFileMetadata } from "../storage/token-manager";
+import { seedStoredFile, SeedTimestamp } from "./seed";
 
 const Bare = "bare";
 const Swept = "swept";
@@ -20,7 +20,6 @@ const Body = new Uint8Array([104, 105]);
 const MimeType = "text/plain";
 const ReadSeconds = 60;
 const DefaultReadSeconds = 60;
-const SeedTimestamp = 1767225600000;
 const MillisecondsPerSecond = 1000;
 const ThirtyDaysInSeconds = 2_592_000;
 const created: string[] = [];
@@ -104,16 +103,10 @@ describe("a cleanup interval longer than a 32-bit timer", () => {
 });
 
 async function seedFile(resourceKey: string, storage = Bare): Promise<string> {
-  const tokenManager = getTokenManager(storage);
-  await tokenManager.ensureFileDirectory(resourceKey);
-  await fs.writeFile(tokenManager.getFilePath(resourceKey), Body);
-  const metadata: StoredFileMetadata = {
-    resourceKey,
-    mimetype: MimeType,
-    size: Body.length,
-    lastModified: SeedTimestamp,
-  };
-  await tokenManager.saveFileMetadata(metadata);
+  const filePath = await seedStoredFile(
+    { resourceKey, content: Body, mimetype: MimeType },
+    storage,
+  );
   if (storage === Bare) created.push(resourceKey);
-  return tokenManager.getFilePath(resourceKey);
+  return filePath;
 }

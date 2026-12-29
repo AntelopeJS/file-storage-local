@@ -1,9 +1,4 @@
-node_modules
 tmp
-dist
-.antelope
-output
-coverage
 .git
 *.log
 **/*.min.js

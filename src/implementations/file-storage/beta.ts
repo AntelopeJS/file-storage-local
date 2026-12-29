@@ -13,20 +13,15 @@ import {
 } from "@antelopejs/interface-file-storage";
 
 import { getStorageConfig, getTokenManager } from "../../module-config";
-import { FilenameMetadataKey } from "../../storage/token-manager";
+import {
+  FilenameMetadataKey,
+  type StoredFileMetadata,
+} from "../../storage/token-manager";
 
 const BaseUrlTrailingSlashRegex = /\/$/;
 const FileUploadPath = "/file-storage/upload";
 const FileReadPath = "/file-storage/files";
 const MillisecondsPerSecond = 1000;
-
-interface StoredMetadataSnapshot {
-  resourceKey: string;
-  size: number;
-  mimetype: string;
-  lastModified: number;
-  metadata?: Record<string, string>;
-}
 
 function normalizeBaseUrl(baseUrl: string): string {
   return baseUrl.replace(BaseUrlTrailingSlashRegex, "");
@@ -49,13 +44,6 @@ function buildFilesUrl(
     `${normalizeBaseUrl(baseUrl)}${FileReadPath}/${encodeURIComponent(resourceKey)}`,
     storage,
   );
-}
-
-function buildMetadata(request: UploadRequest) {
-  return {
-    [FilenameMetadataKey]: request.filename,
-    ...request.metadata,
-  };
 }
 
 function validateUploadRequest(
@@ -85,7 +73,7 @@ function validateUploadRequest(
   );
 }
 
-function toFileMetadata(metadata: StoredMetadataSnapshot): FileMetadata {
+function toFileMetadata(metadata: StoredFileMetadata): FileMetadata {
   const fileMetadata: FileMetadata = {
     resourceKey: metadata.resourceKey,
     filename:
@@ -118,16 +106,18 @@ async function createUploadToken(
   const tokenPath = request.staging ? undefined : request.path;
   const expiresAt =
     Date.now() + config.uploadTokenExpiration * MillisecondsPerSecond;
-  const uploadToken = await tokenManager.createUploadToken({
+  return tokenManager.createUploadToken({
     resourceKey,
     mimetype: request.mimetype,
     size: request.size,
     expiresAt,
-    metadata: buildMetadata(request),
+    metadata: {
+      [FilenameMetadataKey]: request.filename,
+      ...request.metadata,
+    },
     path: tokenPath,
     visibility: request.visibility,
   });
-  return { uploadToken, expiresAt };
 }
 
 export namespace internal {
@@ -136,11 +126,7 @@ export namespace internal {
     constraints?: UploadConstraints,
     storage?: string,
   ): Promise<PresignedUploadResponse> => {
-    const { uploadToken, expiresAt } = await createUploadToken(
-      request,
-      constraints,
-      storage,
-    );
+    const uploadToken = await createUploadToken(request, constraints, storage);
     const uploadUrl = appendStorage(
       buildUploadUrl(getStorageConfig(storage).baseUrl, uploadToken.token),
       storage,
@@ -148,7 +134,7 @@ export namespace internal {
     return {
       uploadUrl,
       resourceKey: uploadToken.resourceKey,
-      expiresAt,
+      expiresAt: uploadToken.expiresAt,
       headers: {
         "Content-Type": request.mimetype,
         "Content-Length": String(request.size),
@@ -162,11 +148,7 @@ export namespace internal {
     constraints?: UploadConstraints,
     storage?: string,
   ): Promise<WriteFileResponse> => {
-    const { uploadToken } = await createUploadToken(
-      request,
-      constraints,
-      storage,
-    );
+    const uploadToken = await createUploadToken(request, constraints, storage);
     await getTokenManager(storage).saveUpload(uploadToken.token, body);
     return { resourceKey: uploadToken.resourceKey };
   };

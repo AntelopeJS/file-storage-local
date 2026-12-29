@@ -52,10 +52,8 @@ const ProductionStorageWarning =
 const cleanupIntervals: NodeJS.Timeout[] = [];
 
 function applyDefaults(config: StorageInput): StorageConfig {
-  const resolved: StorageConfig = {
+  return {
     ...config,
-    storagePath: config.storagePath,
-    baseUrl: config.baseUrl,
     defaultVisibility: config.defaultVisibility ?? DefaultVisibility,
     uploadTokenExpiration:
       config.uploadTokenExpiration ?? DefaultUploadTokenExpiration,
@@ -63,10 +61,6 @@ function applyDefaults(config: StorageInput): StorageConfig {
       config.readTokenExpiration ?? DefaultReadTokenExpiration,
     cleanupInterval: config.cleanupInterval ?? DefaultCleanupInterval,
   };
-  if (config.stagingExpiration !== undefined) {
-    resolved.stagingExpiration = config.stagingExpiration;
-  }
-  return resolved;
 }
 
 function resolveConfig(config: ConstructConfig): Config {

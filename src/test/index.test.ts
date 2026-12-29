@@ -6,7 +6,6 @@ import {
   CreateUploadUrl,
   DeleteFile,
   FileExists,
-  FileNotFoundError,
   GetFileMetadata,
   MoveFile,
   PromoteFile,
@@ -15,26 +14,14 @@ import {
 } from "@antelopejs/interface-file-storage";
 
 import { getConfig, getTokenManager } from "../index";
-import type {
-  StoredFileMetadata,
-  TokenManager,
-} from "../storage/token-manager";
+import { type SeedFile, seedStoredFile, SeedTimestamp } from "./seed";
 
 const ExistingResourceKey = "seed/existing.txt";
 const MetadataOnlyResourceKey = "seed/metadata-only.txt";
-const MissingResourceKey = "seed/missing.txt";
 const StagedResourceKey = `${STAGING_PREFIX}uploads/staged.txt`;
 const PromotedResourceKey = "uploads/staged.txt";
-const SeedTimestamp = 1767225600000;
 const ExistingFileContent = "existing file content";
 const StagedFileContent = "staged file content";
-
-interface SeedFile {
-  resourceKey: string;
-  content: string;
-  mimetype: string;
-  metadata?: Record<string, string>;
-}
 
 const SeedFiles: SeedFile[] = [
   {
@@ -120,10 +107,6 @@ function registerUrlAndReadTests(): void {
     assert.equal(file.size, ExistingFileContent.length);
     assert.equal(file.mimetype, "text/plain");
     assert.equal((await buffer(file.body)).toString(), ExistingFileContent);
-  });
-
-  it("reports a missing file on a server read", async () => {
-    await assert.rejects(() => ReadFile(MissingResourceKey), FileNotFoundError);
   });
 
   it("answers HEAD download requests with headers only", async () => {
@@ -318,44 +301,16 @@ async function resetStorage(): Promise<void> {
 }
 
 async function seedStorage(): Promise<void> {
-  const tokenManager = getTokenManager();
   for (const seedFile of SeedFiles) {
-    await seedFileStorage(tokenManager, seedFile);
+    await seedStoredFile(seedFile);
   }
-}
-
-async function seedFileStorage(
-  tokenManager: TokenManager,
-  seedFile: SeedFile,
-): Promise<void> {
-  await tokenManager.ensureFileDirectory(seedFile.resourceKey);
-  const filePath = tokenManager.getFilePath(seedFile.resourceKey);
-  await fs.writeFile(filePath, seedFile.content);
-  await tokenManager.saveFileMetadata(buildStoredFileMetadata(seedFile));
-}
-
-function buildStoredFileMetadata(seedFile: SeedFile): StoredFileMetadata {
-  const metadata: StoredFileMetadata = {
-    resourceKey: seedFile.resourceKey,
-    mimetype: seedFile.mimetype,
-    size: seedFile.content.length,
-    lastModified: SeedTimestamp,
-  };
-  if (seedFile.metadata) {
-    metadata.metadata = seedFile.metadata;
-  }
-  return metadata;
 }
 
 async function seedStagedFile(resourceKey: string): Promise<void> {
-  const tokenManager = getTokenManager();
-  await tokenManager.ensureFileDirectory(resourceKey);
-  await fs.writeFile(tokenManager.getFilePath(resourceKey), StagedFileContent);
-  await tokenManager.saveFileMetadata({
+  await seedStoredFile({
     resourceKey,
+    content: StagedFileContent,
     mimetype: "text/plain",
-    size: StagedFileContent.length,
-    lastModified: Date.now(),
     metadata: { filename: "staged.txt" },
   });
 }

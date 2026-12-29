@@ -87,6 +87,11 @@ describe("a request that names a storage the module cannot serve", () => {
     assert.equal(response.status, 400);
     assert.equal(await errorOf(response), "Malformed resource key");
   });
+
+  it("answers 404 for a download request with an empty resource key", async () => {
+    const response = await fetch(`${getConfig().baseUrl}/file-storage/files/`);
+    assert.equal(response.status, 404);
+  });
 });
 
 describe("a call that names a storage the module does not configure", () => {

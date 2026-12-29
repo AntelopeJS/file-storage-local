@@ -469,8 +469,9 @@ export class TokenManager {
     now: number,
   ): Promise<number> {
     const expired: string[] = [];
-    const tokenFiles = await this.readDirectory(path);
-    for (const file of tokenFiles) {
+    const entries = await this.readDirEntries(path);
+    for (const entry of entries) {
+      const file = entry.name;
       if (
         !file.endsWith(JsonFileSuffix) ||
         identifierProvesUnexpired(file.slice(0, -JsonFileSuffix.length), now)
@@ -487,14 +488,6 @@ export class TokenManager {
       expired.push(tokenPath);
     }
     return removeExpired(expired, removeFile);
-  }
-
-  private async readDirectory(path: string): Promise<string[]> {
-    try {
-      return await fs.readdir(path);
-    } catch {
-      return [];
-    }
   }
 
   /** The JSON record at `path`, or `null` when no file is there. */
